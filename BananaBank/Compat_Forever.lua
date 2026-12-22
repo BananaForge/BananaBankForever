@@ -22,7 +22,7 @@ if not G.C_ChatInfo then
   return
 end
 
-BananaForever = { version = "0.2.0", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.2.1", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -287,7 +287,13 @@ shim("GetBankSlotCost", function()
   local ok, d = pcall(C_Bank.FetchNextPurchasableBankTabData, CHAR)
   return (ok and type(d) == "table" and d.tabCost) or 0
 end)
-shim("GetItemInfo", function(a) return C_Item.GetItemInfo(a) end)
+-- 1.12: Name, Link, Qualitaet, Mindeststufe, Typ, Untertyp, Stapelgroesse, Platz, Textur (9 Werte, ohne Gegenstandsstufe).
+-- Forever schiebt die Gegenstandsstufe als 4. Wert ein: herausnehmen, damit alle Positionen im Code stimmen.
+shim("GetItemInfo", function(a)
+  local name, link, q, ilvl, minLevel, itype, sub, stack, equip, tex = C_Item.GetItemInfo(a)
+  if not name then return nil end
+  return name, link, q, minLevel, itype, sub, stack, equip, tex
+end)
 shim("GetItemCount", function(a, b, c) return C_Item.GetItemCount(a, b, c) end)
 
 -- ---------------------------------------------------------------- Post
