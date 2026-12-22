@@ -993,7 +993,7 @@ function BB:Cancel(key)
   self.timers[key] = nil
 end
 
-local timerFrame = CreateFrame("Frame")
+local timerFrame = BBCreateFrame("Frame")
 timerFrame:SetScript("OnUpdate", function()
   local now = GetTime()
   local due

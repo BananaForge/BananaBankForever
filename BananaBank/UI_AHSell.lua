@@ -267,7 +267,7 @@ function BB:AHCheck()
   if getn(tl) > 0 then self:Print(string.format(T("AHS_CHECK_TIME"), table.concat(tl, ", "))) end
 end
 
-local ev = CreateFrame("Frame")
+local ev = BBCreateFrame("Frame")
 ev:SetScript("OnUpdate", function()
   local run = UI.AH.run
   if not run then return end
@@ -297,7 +297,7 @@ local ROW_H = 18
 
 function UI:BuildAHSell()
   if self.ahWin then return end
-  local f = CreateFrame("Frame", "BananaBankAHSell", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankAHSell", UIParent)
   self.ahWin = f
   f:SetWidth(340)
   f:SetHeight(112 + ROWS * 18 + 70)
@@ -335,11 +335,11 @@ function UI:BuildAHSell()
   f.l2:SetJustifyV("TOP")
   f.rows = {}
   for i = 1, ROWS do
-    local r = CreateFrame("Frame", nil, f)
+    local r = BBCreateFrame("Frame", nil, f)
     r:SetHeight(16)
     r:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -90 - (i - 1) * ROW_H)
     r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -36, -90 - (i - 1) * ROW_H)
-    r.chk = CreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
+    r.chk = BBCreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
     r.chk:SetWidth(22)
     r.chk:SetHeight(22)
     r.chk:SetPoint("LEFT", r, "LEFT", -4, 0)
@@ -360,14 +360,14 @@ function UI:BuildAHSell()
     f.rows[i] = r
   end
   -- Bildlaufleiste (die Zeilen sind Kinder des Fensters, der Rahmen liefert nur die Leiste und das Mausrad)
-  local sf = CreateFrame("ScrollFrame", "BananaBankAHScroll", f, "FauxScrollFrameTemplate")
+  local sf = BBCreateFrame("ScrollFrame", "BananaBankAHScroll", f, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -90)
   sf:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -32, -90 - ROWS * ROW_H)
   sf:SetScript("OnVerticalScroll", function()
     FauxScrollFrame_OnVerticalScroll(ROW_H, function() UI:RefreshAHSell() end)
   end)
   local function wheel()
-    local sb = getglobal("BananaBankAHScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankAHScrollScrollBar")
     if sb then sb:SetValue(sb:GetValue() - (arg1 or 0) * ROW_H) end
   end
   sf:EnableMouseWheel(true)
@@ -472,7 +472,7 @@ function UI:OpenAHSell()
   self:RefreshAHSell()
 end
 
-local sf = CreateFrame("Frame")
+local sf = BBCreateFrame("Frame")
 sf:RegisterEvent("AUCTION_HOUSE_SHOW")
 sf:RegisterEvent("AUCTION_HOUSE_CLOSED")
 sf:RegisterEvent("BAG_UPDATE")

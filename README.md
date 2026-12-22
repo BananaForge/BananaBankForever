@@ -32,3 +32,24 @@ weil der Forever-Client Addon-Nachrichten ueber 255 Bytes verwirft. Die alte `H~
 
 Test im 1.12er Client: `Comm.lua`, `Core.lua`, `BananaBank.toc` aus `BananaBank/` ueber die Test-Installation kopieren, `/reload`.
 Spaetere Aenderungen fuer Forever (Kompatibilitaetsschicht, `BackdropTemplate`, `C_Container` usw.) landen nur hier.
+
+## Forever-Stufe 1: BananaBank laedt und empfaengt (Kompatibilitaetsschicht)
+
+`BananaBank/Compat_Forever.lua` (erste Datei in der `.toc`, `## Interface: 16001`) bildet die 1.12-Schnittstellen nach:
+`this/event/arg1..9` in Handlern, `table.getn`/`string.gfind`/`mod`, `SendAddonMessage` und Prefix-Registrierung (BBNK, BGLD),
+`GuildRoster`, Taschen-/Item-Funktionen ueber `C_Container`/`C_Item`, `BackdropTemplate` fuer alle Fenster,
+Zeichenschichten, unbekannte Ereignisse (werden uebersprungen statt Fehler zu werfen).
+Blizzard-Funktionen, die es noch gibt, werden nicht ueberschrieben (Taint); im BananaBank-Code heissen sie jetzt
+`BBCreateFrame`, `BBGetGlobal`, `BBPlaySound`, `BBGetInboxItem` (im 1.12er Client einfache Durchreicher).
+Aus dem Forever-Client heraus gilt: Absender `Name-Realm` wird auf `Name` gekuerzt.
+
+**Noch nicht portiert (kommt in den naechsten Stufen):** Bank-Scan (neue Tab-Bank, `C_Bank`), Briefkasten-Versand
+(`ClickSendMailItemButton` mit Slot), Auktionshaus (`C_AuctionHouse`), Questlog/Berufe (`C_QuestLog`, `C_SkillInfo`).
+Diese Funktionen sind im Forever-Client vorerst ohne Wirkung oder liefern leere Werte.
+
+### Test im Forever-Client
+1. Ordner `BananaBank/` aus diesem Repo nach `_classic_beta_/Interface/AddOns/BananaBank` kopieren (kein altes BananaBank daneben).
+2. `/console scriptErrors 1`, einloggen. Lua-Fehler erscheinen im Fehlerfenster.
+3. `/bbfe` zeigt gesammelte BananaBank-Fehler und uebersprungene Ereignisse in einem Fenster zum Kopieren (`/bbfe clear` leert).
+4. Erwartet: Das Addon laedt, `/bb` antwortet, nach kurzer Zeit kommen die Bestaende der Bank-Chars per Gildenkanal an (`/bb status`).
+5. Fehlertext aus `/bbfe` kopieren und schicken.

@@ -21,7 +21,7 @@ function BB:HookBags()
   local names = { "ToggleBackpack", "ToggleBag", "OpenAllBags" }
   for i = 1, getn(names) do
     local name = names[i]
-    local orig = getglobal(name)
+    local orig = BBGetGlobal(name)
     if type(orig) == "function" then
       setglobal(name, function(a, b, c)
         local r = orig(a, b, c)
@@ -58,7 +58,7 @@ function BB:PrintChatLog()
   end
 end
 
-local ev = CreateFrame("Frame", "BananaBankEvents")
+local ev = BBCreateFrame("Frame", "BananaBankEvents")
 local EVENTS = {
   "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "CHAT_MSG_ADDON",
   "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "BAG_UPDATE", "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED", "UNIT_INVENTORY_CHANGED", "PLAYER_MONEY",

@@ -38,7 +38,7 @@ function BB:QueueSize()
   return getn(queue)
 end
 
-local sendFrame = CreateFrame("Frame")
+local sendFrame = BBCreateFrame("Frame")
 sendFrame:SetScript("OnUpdate", function()
   if getn(queue) == 0 then return end
   local now = GetTime()
@@ -584,6 +584,8 @@ end
 
 function BB:OnAddonMessage(prefix, msg, channel, sender)
   if prefix ~= self.PREFIX or not msg then return end
+  -- Forever liefert bei Spielern anderer Realms "Name-Realm"
+  if sender and string.find(sender, "-", 1, true) then sender = string.sub(sender, 1, string.find(sender, "-", 1, true) - 1) end
   if sender == self:Me() then return end
   -- ohne Bank-Rang in der Gilde ist das Addon gesperrt
   if not self:Ready() then return end
@@ -647,7 +649,7 @@ function BB:OnAddonMessage(prefix, msg, channel, sender)
 end
 
 -- unvollstaendige Transfers nach einer Minute verwerfen
-local cleanFrame = CreateFrame("Frame")
+local cleanFrame = BBCreateFrame("Frame")
 local cleanAcc = 0
 cleanFrame:SetScript("OnUpdate", function()
   cleanAcc = cleanAcc + (arg1 or 0)

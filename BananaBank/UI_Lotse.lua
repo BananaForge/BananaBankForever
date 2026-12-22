@@ -214,7 +214,7 @@ end
 
 function UI:BuildLotse()
   if self.lotse then return end
-  local f = CreateFrame("Frame", "BananaBankLotse", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankLotse", UIParent)
   self.lotse = f
   f:SetWidth(W)
   f:SetHeight(HEIGHT.A)
@@ -276,7 +276,7 @@ function UI:BuildLotse()
   -- Schrittleiste
   f.dots, f.lines, f.caps = {}, {}, {}
   for i = 1, 4 do
-    local d = CreateFrame("Frame", nil, f)
+    local d = BBCreateFrame("Frame", nil, f)
     d:SetWidth(16)
     d:SetHeight(16)
     d:SetBackdrop(UI.BACKDROP_PANEL)
@@ -352,7 +352,7 @@ function UI:BuildLotse()
   -- Liste (C)
   f.qrows = {}
   for i = 1, QROWS do
-    local row = CreateFrame("Button", nil, f)
+    local row = BBCreateFrame("Button", nil, f)
     row:SetHeight(18)
     row:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -30 - (i - 1) * 19)
     row:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -30 - (i - 1) * 19)
@@ -836,7 +836,7 @@ local OV_ROWS, OV_ROW_H = 14, 20
 
 function UI:BuildSendOverview()
   if self.ovWin then return end
-  local f = CreateFrame("Frame", "BananaBankSendOverview", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankSendOverview", UIParent)
   self.ovWin = f
   f:SetWidth(480)
   f:SetHeight(130 + OV_ROWS * OV_ROW_H + 40)
@@ -857,7 +857,7 @@ function UI:BuildSendOverview()
   self:Solid(f, 12, 1)
   f:Hide()
   tinsert(UISpecialFrames, "BananaBankSendOverview")
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   local title = self:Font(f, 20, UI.C.gold, UI.FONT_TITLE)
   title:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -20)
@@ -872,7 +872,7 @@ function UI:BuildSendOverview()
   f.hint:SetWidth(430)
   f.hint:SetHeight(14)
 
-  local sf = CreateFrame("ScrollFrame", "BananaBankOverviewScroll", f, "FauxScrollFrameTemplate")
+  local sf = BBCreateFrame("ScrollFrame", "BananaBankOverviewScroll", f, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -98)
   sf:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -46, -98 - OV_ROWS * OV_ROW_H)
   sf:SetScript("OnVerticalScroll", function()
@@ -880,13 +880,13 @@ function UI:BuildSendOverview()
   end)
   sf:EnableMouseWheel(true)
   sf:SetScript("OnMouseWheel", function()
-    local sb = getglobal("BananaBankOverviewScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankOverviewScrollScrollBar")
     if sb then sb:SetValue(sb:GetValue() - arg1 * OV_ROW_H) end
   end)
   f.sf = sf
   f.rows = {}
   for i = 1, OV_ROWS do
-    local row = CreateFrame("Frame", nil, f)
+    local row = BBCreateFrame("Frame", nil, f)
     row:SetHeight(OV_ROW_H - 2)
     row:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -98 - (i - 1) * OV_ROW_H)
     row:SetPoint("TOPRIGHT", f, "TOPRIGHT", -54, -98 - (i - 1) * OV_ROW_H)

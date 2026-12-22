@@ -933,7 +933,7 @@ function BB:MailSlots()
   if self.mailSlots then return self.mailSlots end
   local n = 0
   for i = 1, 12 do
-    if getglobal("SendMailItemButton" .. i) then n = i else break end
+    if BBGetGlobal("SendMailItemButton" .. i) then n = i else break end
   end
   -- Frame noch nicht da: vorerst einen Anhang annehmen, aber nicht merken
   if n < 1 then return 1 end
@@ -949,7 +949,7 @@ local function tryClick(index)
     pcall(ClickSendMailItemButton)
   end
   if CursorHasItem() then
-    local btn = getglobal("SendMailItemButton" .. (index or 1))
+    local btn = BBGetGlobal("SendMailItemButton" .. (index or 1))
     if btn and btn.Click then pcall(function() btn:Click() end) end
   end
 end
@@ -974,15 +974,15 @@ end
 
 -- Zustand des Postfensters fuer die Fehlersuche
 function BB:MailDebugInfo()
-  local function vis(f) local fr = getglobal(f) if not fr then return "-" end return fr:IsVisible() and "ja" or "nein" end
+  local function vis(f) local fr = BBGetGlobal(f) if not fr then return "-" end return fr:IsVisible() and "ja" or "nein" end
   local slots = 0
-  for i = 1, 12 do if getglobal("SendMailItemButton" .. i) then slots = i else break end end
+  for i = 1, 12 do if BBGetGlobal("SendMailItemButton" .. i) then slots = i else break end end
   local lines = {
     "SendMailFrame sichtbar: " .. vis("SendMailFrame"),
     "SendMailItemButton-Felder: " .. slots,
     "ClickSendMailItemButton: " .. (ClickSendMailItemButton and "ja" or "nein"),
     "GetSendMailItem: " .. (GetSendMailItem and "ja" or "nein"),
-    "TurtleMail geladen: " .. ((TurtleMail or getglobal("TurtleMailFrame")) and "ja" or "nein"),
+    "TurtleMail geladen: " .. ((TurtleMail or BBGetGlobal("TurtleMailFrame")) and "ja" or "nein"),
     "Cursor haelt Item: " .. (CursorHasItem() and "ja" or "nein"),
     "TurtleMail-Sendefunktion: " .. (self:TurtleMailActive() and "ja" or "nein"),
   }
@@ -1010,7 +1010,7 @@ function BB:AttachItem(e, index, stage)
   end
   -- zweiter Weg: Rechtsklick auf das Item haengt es an, wenn der Reiter Senden offen ist
   -- (nur dann, sonst wuerde das Item benutzt)
-  local sf = getglobal("SendMailFrame")
+  local sf = BBGetGlobal("SendMailFrame")
   if UseContainerItem and sf and sf:IsVisible() then
     pcall(UseContainerItem, e.bag, e.slot)
     if CursorHasItem() then ClearCursor() end
@@ -1617,7 +1617,7 @@ function BB:OnTakeInbox(i, isItem, j)
       self:MailLog(sender, true, nil, 0, 0, "noitem", "Brief " .. tostring(i))
       return
     end
-    name, tex, count, q = GetInboxItem(i, j)
+    name, tex, count, q = BBGetInboxItem(i, j)
     if not name then
       self:MailLog(sender, true, nil, 0, 0, "noname", "Brief " .. tostring(i))
       return
@@ -1780,7 +1780,7 @@ function BB:HookMail()
         if hasItem then
           if BB:MailSlots() > 1 then
             for j = 1, 12 do
-              local nm = GetInboxItem(i, j)
+              local nm = BBGetInboxItem(i, j)
               if not nm then break end
               BB:OnTakeInbox(i, true, j)
             end

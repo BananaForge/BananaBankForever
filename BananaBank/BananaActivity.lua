@@ -378,7 +378,7 @@ local function OnAddon(sender, msg)
 	end
 end
 
-local frame = CreateFrame("Frame", "BananaActivityFrame")
+local frame = BBCreateFrame("Frame", "BananaActivityFrame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("GUILD_ROSTER_UPDATE")
 frame:RegisterEvent("CHAT_MSG_ADDON")

@@ -20,7 +20,7 @@ BB.AH_MAX_PAGES = 5     -- kurze Namen treffen viel; mehr als das brauchen wir n
 local tip
 local function scanTip()
   if not tip then
-    tip = CreateFrame("GameTooltip", "BananaBankScanTip", UIParent, "GameTooltipTemplate")
+    tip = BBCreateFrame("GameTooltip", "BananaBankScanTip", UIParent, "GameTooltipTemplate")
     tip:SetOwner(UIParent, "ANCHOR_NONE")
   end
   return tip
@@ -46,7 +46,7 @@ function BB:BindOfSlot(bag, slot)
   local n = t:NumLines() or 0
   local kind = "none"
   for i = 2, n do
-    local fs = getglobal("BananaBankScanTipTextLeft" .. i)
+    local fs = BBGetGlobal("BananaBankScanTipTextLeft" .. i)
     local line = fs and fs:GetText()
     if line then
       if SOUL[line] then return "soul" end

@@ -296,7 +296,7 @@ end
 local tip
 local function classTip()
   if not tip then
-    tip = CreateFrame("GameTooltip", "BananaBankClassTip", UIParent, "GameTooltipTemplate")
+    tip = BBCreateFrame("GameTooltip", "BananaBankClassTip", UIParent, "GameTooltipTemplate")
     tip:SetOwner(UIParent, "ANCHOR_NONE")
   end
   return tip
@@ -325,7 +325,7 @@ function BB:ClassOfSlot(bag, slot)
   if n < 1 then return nil end
   local prefixes = classPrefixes()
   for i = 2, n do
-    local fs = getglobal("BananaBankClassTipTextLeft" .. i)
+    local fs = BBGetGlobal("BananaBankClassTipTextLeft" .. i)
     local line = fs and fs:GetText()
     if line then
       for j = 1, getn(prefixes) do

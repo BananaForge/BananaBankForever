@@ -117,7 +117,7 @@ local function Later(delay, fn)
 	table.insert(P.queue, { at = GetTime() + delay, fn = fn })
 end
 
-local frame = CreateFrame("Frame", "BananaPresenceFrame")
+local frame = BBCreateFrame("Frame", "BananaPresenceFrame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("CHAT_MSG_CHANNEL")
