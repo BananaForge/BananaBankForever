@@ -5,7 +5,7 @@
 -- Der Test sendet NUR auf dem eigenen Prefix BBFT. BBNK (BananaBank) wird nur mitgelesen.
 
 local G = _G or getfenv(0)
-local VERSION = "0.1.0"
+local VERSION = "0.1.1"
 local FOREVER = (G.C_ChatInfo ~= nil) or (G.C_Map ~= nil)
 local CLIENT = FOREVER and "FOREVER" or "1.12"
 local PFX, PFX_BB = "BBFT", "BBNK"
@@ -179,6 +179,7 @@ local function onAddon(prefix, text, chan, sender)
       send(PFX, "PONG~" .. me() .. "~" .. tostring(p[3]) .. "~" .. CLIENT)
     end
   elseif kind == "PONG" then
+    if own then return end
     local t0 = tonumber(p[3])
     local rtt = t0 and (floor(GetTime() * 1000) - t0) or "?"
     log("PONG von " .. tostring(sender) .. " rtt=" .. tostring(rtt) .. "ms")
