@@ -895,7 +895,7 @@ function BB:SaleImport(text)
     return
   end
   local on, off, gon, goff, skipped = 0, 0, 0, 0, 0
-  for tok in string.gfind(text or "", "%-?[gG]?%d+") do
+  for tok in BBgfind(text or "", "%-?[gG]?%d+") do
     local neg = (string.sub(tok, 1, 1) == "-")
     local body = neg and string.sub(tok, 2) or tok
     local guild = (string.find(body, "^[gG]") ~= nil)

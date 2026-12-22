@@ -1222,6 +1222,7 @@ end
 -- Von Hand verschickte Post an den Anfragenden zaehlt auf die bestaetigte Anfrage: beim Absenden die Anhaenge merken,
 -- beim Erfolg buchen. Briefe des Addons selbst laufen ueber den eigenen Ablauf.
 function BB:HookSend()
+  if BB_FOREVER then return end
   if self.sendHooked or not SendMail then return end
   self.sendHooked = true
   local orig = SendMail
@@ -1748,6 +1749,7 @@ function BB:InboxWatch(init)
 end
 
 function BB:HookMail()
+  if BB_FOREVER then return end
   if self.mailHooked then return end
   self.mailHooked = true
   self:HookSend()

@@ -358,7 +358,7 @@ local function OnAddon(sender, msg)
 		Count("recv_AU")
 		-- remember what the target got from this answer, our own answer to it then skips these hours
 		if target and target ~= "" then A.heard[target] = A.heard[target] or {} end
-		for d, a, b in string.gfind(list or "", "(%d+):(%d+):(%d+)") do
+		for d, a, b in BBgfind(list or "", "(%d+):(%d+):(%d+)") do
 			local idx, av, bv = base + tonumber(d), tonumber(a), tonumber(b)
 			if Valid(idx, av, bv) then
 				if A.Merge(idx, av, bv, "n") then Count("new_hours") end

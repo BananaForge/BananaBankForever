@@ -16,6 +16,7 @@ end
 
 -- Taschen oeffnen loest bei Bank-Chars eine Pruefung des Bestands aus (gesendet wird nur bei Aenderung)
 function BB:HookBags()
+  if BB_FOREVER then return end   -- Forever: Blizzard-Funktionen nicht ersetzen (Taint), spaeter mit hooksecurefunc
   if self.bagsHooked then return end
   self.bagsHooked = true
   local names = { "ToggleBackpack", "ToggleBag", "OpenAllBags" }
@@ -36,7 +37,7 @@ end
 -- /bb chatlog zeigt die letzten, damit klar ist, welches Addon was senden wollte
 BB.chatLog = {}
 local origSendChat = SendChatMessage
-if origSendChat then
+if origSendChat and not BB_FOREVER then
   SendChatMessage = function(msg, ctype, lang, target)
     local stack = debugstack and debugstack(2, 1, 0) or ""
     local _, _, addon = string.find(stack, "AddOns\\([^\\]+)\\")
@@ -78,7 +79,7 @@ ev:SetScript("OnEvent", function()
     BB:ApplyLanguage()
     BB:HookMail()
     BB:HookBags()
-    math.randomseed(time())
+    pcall(math.randomseed, time())
 
   elseif event == "PLAYER_ENTERING_WORLD" then
     if started then return end

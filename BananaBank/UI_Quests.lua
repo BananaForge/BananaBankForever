@@ -1692,7 +1692,7 @@ end
 
 -- Shift-Klick auf ein Item in der Tasche fuegt es in den offenen Editor ein
 local origBagClick = ContainerFrameItemButton_OnClick
-if origBagClick then
+if origBagClick and not BB_FOREVER then
   ContainerFrameItemButton_OnClick = function(button, ignoreShift)
     if button == "LeftButton" and IsShiftKeyDown() and not ignoreShift and UI.qe and UI.qe:IsVisible() then
       local link = GetContainerItemLink(this:GetParent():GetID(), this:GetID())
@@ -2344,7 +2344,7 @@ end
 
 -- Shift-Klick auf einen Item-Link im Chat uebernimmt das Item in den offenen Quest-Editor
 local origSetItemRef = SetItemRef
-if origSetItemRef then
+if origSetItemRef and not BB_FOREVER then
   SetItemRef = function(link, text, button)
     -- Klick auf [Gildenquest: ...] im Chat: Tooltip mit Beschreibung und Fortschritt
     if link and string.sub(link, 1, 8) == "bbquest:" then

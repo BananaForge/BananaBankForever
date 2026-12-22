@@ -15,10 +15,11 @@ if not G.C_ChatInfo then
   G.BBGetGlobal = G.getglobal
   G.BBPlaySound = G.PlaySound
   G.BBGetInboxItem = G.GetInboxItem
+  G.BBgfind = string.gfind
   return
 end
 
-BananaForever = { version = "0.1.0", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.1.1", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -29,23 +30,27 @@ local function flog(s)
 end
 
 -- ---------------------------------------------------------------- Lua 5.0 -> 5.1
-table.getn = table.getn or function(t) local n = 0 while t[n + 1] ~= nil do n = n + 1 end return n end
-string.gfind = string.gfind or string.gmatch
-math.mod = math.mod or math.fmod
-G.getn = G.getn or table.getn
-G.tinsert = G.tinsert or table.insert
-G.tremove = G.tremove or table.remove
-G.mod = G.mod or function(a, b) return a - math.floor(a / b) * b end
-G.strlen = G.strlen or string.len
-G.strsub = G.strsub or string.sub
-G.strfind = G.strfind or string.find
-G.strlower = G.strlower or string.lower
-G.strupper = G.strupper or string.upper
-G.gsub = G.gsub or string.gsub
-G.format = G.format or string.format
-G.floor = G.floor or math.floor
-G.getglobal = G.getglobal or function(n) return G[n] end
-G.setglobal = G.setglobal or function(n, v) G[n] = v end
+-- WICHTIG: nur schreiben, wenn der Name fehlt. Jede Zuweisung an ein vorhandenes Global (tinsert, format, floor ...)
+-- oder an table/string/math wuerde es als "von BananaBank" markieren und Blizzards eigenen Code tainten.
+local function setIfNil(name, v) if rawget(G, name) == nil then G[name] = v end end
+if not table.getn then table.getn = function(t) local n = 0 while t[n + 1] ~= nil do n = n + 1 end return n end end
+if not math.mod then math.mod = math.fmod end
+-- string.gfind ist im Forever-Client eine Fehler-Attrappe ("renamed to string.gmatch"): eigener Name
+G.BBgfind = string.gmatch
+setIfNil("getn", table.getn)
+setIfNil("tinsert", table.insert)
+setIfNil("tremove", table.remove)
+setIfNil("mod", function(a, b) return a - math.floor(a / b) * b end)
+setIfNil("strlen", string.len)
+setIfNil("strsub", string.sub)
+setIfNil("strfind", string.find)
+setIfNil("strlower", string.lower)
+setIfNil("strupper", string.upper)
+setIfNil("gsub", string.gsub)
+setIfNil("format", string.format)
+setIfNil("floor", math.floor)
+setIfNil("getglobal", function(n) return G[n] end)
+setIfNil("setglobal", function(n, v) G[n] = v end)
 
 local function shim(name, fn)
   if rawget(G, name) == nil then G[name] = fn end
@@ -98,6 +103,25 @@ local function fixLayer(l)
   return LAYER_MAP[l] or "ARTWORK"
 end
 
+local function patchTexture(t)
+  if type(t) ~= "table" or rawget(t, "__bbpatched") then return t end
+  if not pcall(rawset, t, "__bbpatched", true) then return t end
+  if t.SetGradient and G.CreateColor then
+    rawset(t, "SetGradientAlpha", function(self, orient, r1, g1, b1, a1, r2, g2, b2, a2)
+      self:SetGradient(orient, G.CreateColor(r1, g1, b1, a1), G.CreateColor(r2, g2, b2, a2))
+    end)
+  end
+  if t.SetColorTexture and t.SetTexture then
+    local oTex = t.SetTexture
+    -- 1.12: SetTexture(r, g, b, a) setzt eine Farbe; Forever: SetColorTexture
+    rawset(t, "SetTexture", function(self, a, b, c, d)
+      if type(a) == "number" and type(b) == "number" and type(c) == "number" then return self:SetColorTexture(a, b, c, d or 1) end
+      return oTex(self, a, b, c, d)
+    end)
+  end
+  return t
+end
+
 local patch
 local function patchFrame(f)
   if type(f) ~= "table" or rawget(f, "__bbpatched") or not f.SetScript then return f end
@@ -131,7 +155,7 @@ local function patchFrame(f)
   if f.CreateTexture then
     local oTex = f.CreateTexture
     rawset(f, "CreateTexture", function(self, name, layer, a, b)
-      return patchFrame(oTex(self, name, fixLayer(layer), a, b))
+      return patchTexture(oTex(self, name, fixLayer(layer), a, b))
     end)
   end
   if f.CreateFontString then
@@ -160,9 +184,14 @@ function G.BBCreateFrame(ftype, name, parent, template, id)
   return patchFrame(f)
 end
 
+local OWN = { "BananaBank", "BananaPresence", "BananaActivity", "BB" }
 function G.BBGetGlobal(name)
   local o = G[name]
-  if type(o) == "table" and o.SetScript then patchFrame(o) end
+  if type(o) == "table" and type(name) == "string" and o.SetScript then
+    for i = 1, table.getn(OWN) do
+      if string.sub(name, 1, string.len(OWN[i])) == OWN[i] then patchFrame(o) break end
+    end
+  end
   return o
 end
 
@@ -177,7 +206,6 @@ local function registerPrefix(p)
   registered[p] = true
   pcall(C_ChatInfo.RegisterAddonMessagePrefix, p)
 end
-G.RegisterAddonMessagePrefix = G.RegisterAddonMessagePrefix or registerPrefix
 registerPrefix("BBNK")   -- BananaBank
 registerPrefix("BGLD")   -- BananaPresence / BananaActivity
 

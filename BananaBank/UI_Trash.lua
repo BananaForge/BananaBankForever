@@ -37,6 +37,7 @@ local function addTrashLines(tt, id, count)
 end
 
 local function hookTooltip()
+  if BB_FOREVER then return end
   if UI.trashTipHooked or not GameTooltip then return end
   UI.trashTipHooked = true
   local origBag = GameTooltip.SetBagItem
@@ -122,6 +123,7 @@ local function slotItemId(bag, slot)
 end
 
 local function hookBags()
+  if BB_FOREVER then return end
   if UI.trashBagHooked then return end
   UI.trashBagHooked = true
   -- Taschenfelder: Mittelklick abfangen, alles andere wie gewohnt
