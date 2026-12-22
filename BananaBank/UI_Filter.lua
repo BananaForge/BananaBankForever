@@ -174,7 +174,7 @@ function UI:BuildStockView(p)
   local sf = BBCreateFrame("ScrollFrame", "BananaBankStockScroll", res, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", res, "TOPLEFT", 0, -3)
   sf:SetPoint("BOTTOMRIGHT", res, "BOTTOMRIGHT", -26, 3)
-  sf:SetScript("OnVerticalScroll", function() FauxScrollFrame_OnVerticalScroll(V_ROW_H, function() UI:RefreshStockView() end) end)
+  sf:SetScript("OnVerticalScroll", function() BBFauxScroll(V_ROW_H, function() UI:RefreshStockView() end) end)
   sf.offset = 0
   S.sf = sf
   local function wheel()

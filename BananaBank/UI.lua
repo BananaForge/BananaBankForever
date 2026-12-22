@@ -1311,13 +1311,22 @@ function UI:BuildMinimap()
   b:RegisterForDrag("LeftButton")
   local icon = b:CreateTexture(nil, "BACKGROUND")
   icon:SetTexture(MEDIA .. "Minimap")
-  icon:SetWidth(21)
-  icon:SetHeight(21)
-  icon:SetPoint("TOPLEFT", b, "TOPLEFT", 5, -5)
   local border = b:CreateTexture(nil, "OVERLAY")
   border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-  border:SetWidth(53)
-  border:SetHeight(53)
+  if BB_FOREVER then
+    -- Forever: Rahmen 50x50, Symbol mittig im Ring (wie bei den anderen Minimap-Knoepfen)
+    icon:SetWidth(19)
+    icon:SetHeight(19)
+    icon:SetPoint("TOPLEFT", b, "TOPLEFT", 6, -6)
+    border:SetWidth(50)
+    border:SetHeight(50)
+  else
+    icon:SetWidth(21)
+    icon:SetHeight(21)
+    icon:SetPoint("TOPLEFT", b, "TOPLEFT", 5, -5)
+    border:SetWidth(53)
+    border:SetHeight(53)
+  end
   border:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
   b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   b:SetScript("OnClick", function()
@@ -1350,8 +1359,10 @@ end
 
 function UI:PlaceMinimap()
   local a = math.rad(BananaBankDB.minimap.angle or 200)
-  local x = math.cos(a) * 80
-  local y = math.sin(a) * 80
+  local r = 80
+  if BB_FOREVER and Minimap and Minimap.GetWidth then r = Minimap:GetWidth() / 2 + 10 end
+  local x = math.cos(a) * r
+  local y = math.sin(a) * r
   self.minimap:ClearAllPoints()
   self.minimap:SetPoint("CENTER", Minimap, "CENTER", x, y)
 end

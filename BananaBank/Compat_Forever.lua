@@ -16,10 +16,11 @@ if not G.C_ChatInfo then
   G.BBPlaySound = G.PlaySound
   G.BBGetInboxItem = G.GetInboxItem
   G.BBgfind = string.gfind
+  G.BBFauxScroll = function(h, fn) return G.FauxScrollFrame_OnVerticalScroll(h, fn) end
   return
 end
 
-BananaForever = { version = "0.1.1", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.1.2", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -193,6 +194,11 @@ function G.BBGetGlobal(name)
     end
   end
   return o
+end
+
+-- 1.12: FauxScrollFrame_OnVerticalScroll(itemHeight, updateFunction) nutzt this/arg1; Forever: (self, offset, itemHeight, updateFunction)
+function G.BBFauxScroll(itemHeight, updateFunction)
+  return G.FauxScrollFrame_OnVerticalScroll(G.this, G.arg1, itemHeight, updateFunction)
 end
 
 function G.BBPlaySound(s)

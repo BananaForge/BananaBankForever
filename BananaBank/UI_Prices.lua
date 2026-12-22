@@ -65,7 +65,7 @@ function UI:BuildPrices(parent)
   local sf = BBCreateFrame("ScrollFrame", "BananaBankPriceScroll", list, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -28)
   sf:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -28, 4)
-  sf:SetScript("OnVerticalScroll", function() FauxScrollFrame_OnVerticalScroll(PRICE_ROW_H, function() UI:RefreshPrices() end) end)
+  sf:SetScript("OnVerticalScroll", function() BBFauxScroll(PRICE_ROW_H, function() UI:RefreshPrices() end) end)
   sf.offset = 0
   P.sf = sf
   local function wheel()

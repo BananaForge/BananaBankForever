@@ -67,7 +67,7 @@ local function buildScroll(f, lp, sname, onUpdate, makeRow)
   local sf = BBCreateFrame("ScrollFrame", sname, lp, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", lp, "TOPLEFT", 4, -30)
   sf:SetPoint("BOTTOMRIGHT", lp, "BOTTOMRIGHT", -4, 6)
-  sf:SetScript("OnVerticalScroll", function() FauxScrollFrame_OnVerticalScroll(ROW_H, onUpdate) end)
+  sf:SetScript("OnVerticalScroll", function() BBFauxScroll(ROW_H, onUpdate) end)
   local function wheel()
     local sb = BBGetGlobal(sname .. "ScrollBar")
     if sb then sb:SetValue(sb:GetValue() - arg1 * ROW_H * 2) end
