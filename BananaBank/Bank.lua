@@ -1232,11 +1232,36 @@ function BB:SendMailFinish()
     if SendMailRadioButton_OnClick then pcall(SendMailRadioButton_OnClick, cod > 0 and 2 or 1) end
     local okSend, errSend = pcall(SendMailFrame_SendMail)
     BBFLog("SendMailFrame_SendMail -> " .. tostring(okSend) .. " " .. tostring(errSend) .. "  Name='" .. tostring(SendMailNameEditBox and SendMailNameEditBox:GetText()) .. "'")
-    if okSend then return end
+    if okSend then self:ConfirmMailPopup(0) return end
   end
   if SetSendMailCOD then pcall(SetSendMailCOD, cod) end
   BBFLog("SendMail direkt an " .. tostring(p.r.p))
   SendMail(p.r.p, p.subject, body)
+  self:ConfirmMailPopup(0)
+end
+
+-- Forever fragt vor dem Versand von Anhaengen an "unbekannte" Chars nach ("Really send X these items?").
+-- Beim Versand durch das Addon bestaetigen wir diese Abfrage fuer den Empfaenger der laufenden Lieferung
+-- (abschaltbar mit /bb mailconfirm off). Gefunden wird sie am Namen des Empfaengers im Text.
+function BB:ConfirmMailPopup(tries)
+  if not BB_FOREVER or BananaBankDB.mailConfirm == false then return end
+  local p = self.prep
+  if not p or not p.sending or not p.r then return end
+  local name = p.r.p
+  for i = 1, 4 do
+    local f = BBGetGlobal("StaticPopup" .. i)
+    if f and f.IsShown and f:IsShown() then
+      local txt = BBGetGlobal("StaticPopup" .. i .. "Text")
+      local s = txt and txt:GetText() or ""
+      if name and string.find(s, name, 1, true) then
+        BBFLog("Abfrage vor dem Versand bestaetigt: which=" .. tostring(f.which) .. "  Text=" .. string.sub(s, 1, 80))
+        if StaticPopup_OnClick then pcall(StaticPopup_OnClick, f, 1) end
+        return
+      end
+    end
+  end
+  tries = (tries or 0) + 1
+  if tries < 8 then self:After(0.4, function() BB:ConfirmMailPopup(tries) end, "mailpopup") end
 end
 
 -- Von Hand verschickte Post an den Anfragenden zaehlt auf die bestaetigte Anfrage: beim Absenden die Anhaenge merken,

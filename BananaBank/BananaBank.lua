@@ -310,6 +310,10 @@ SlashCmdList["BANANABANK"] = function(msg)
     local amount = tonumber(num)
     if amount and BB.Count(r.items) ~= 1 then BB:Print(BB.T("MSG_SENT_ONE_ITEM")) return end
     BB:MarkSent(r, amount)
+  elseif cmd == "mailconfirm" then
+    -- Forever: Abfrage "Really send X these items?" beim Versand durch das Addon automatisch bestaetigen
+    if restLower == "off" then BananaBankDB.mailConfirm = false elseif restLower == "on" then BananaBankDB.mailConfirm = nil end
+    BB:Print("mailconfirm: " .. (BananaBankDB.mailConfirm == false and "off" or "on"))
   elseif cmd == "inboxwatch" then
     BananaBankDB.noInboxWatch = (rest == "off") or nil
     BB:Print("inboxwatch: " .. (BananaBankDB.noInboxWatch and "off" or "on"))
