@@ -1057,6 +1057,7 @@ end
 
 function BB:SendNextMail()
   local p = self.prep
+  BBFLog("SendNextMail aufgerufen: prep=" .. tostring(p ~= nil) .. " mailOpen=" .. tostring(self.mailOpen) .. " sending=" .. tostring(p and p.sending))
   if not p then return end
   if not self.mailOpen then
     self:Print(self.T("ERR_NO_MAILBOX"))
@@ -1104,6 +1105,7 @@ function BB:SendNextMail()
 
   -- Schritt 1: auf den Reiter Senden wechseln. Der Client nimmt einen Anhang
   -- erst an, wenn dieser Reiter offen ist, und braucht dafuer einen Moment.
+  BBFLog("SendNextMail " .. p.idx .. "/" .. table.getn(p.slots) .. " an " .. tostring(p.r.p) .. ", Item " .. tostring(e.id) .. " x" .. tostring(e.c) .. " Tasche " .. tostring(e.bag) .. ":" .. tostring(e.slot))
   pcall(BBMailTab, 2)
   p.sending = true
   self:After(0.3, function() BB:SendMailStep2() end, "mailstep")
@@ -1125,8 +1127,10 @@ function BB:SendMailStep2()
   local wait = false
   local last = p.idx + slots - 1
   if last > table.getn(p.slots) then last = table.getn(p.slots) end
+  BBFLog("Step2: Anhangsplaetze " .. tostring(slots) .. ", Brief " .. tostring(p.idx) .. " bis " .. tostring(last))
   for k = p.idx, last do
     local r = self:AttachItem(p.slots[k], table.getn(batch) + 1)
+    BBFLog("AttachItem Brief " .. k .. " -> " .. tostring(r) .. "  Cursor haelt Item: " .. tostring(CursorHasItem()) .. "  GetSendMailItem(1): " .. tostring(GetSendMailItem and (GetSendMailItem(1))))
     if r then
       table.insert(batch, k)
       if r == "wait" then wait = true break end
@@ -1146,6 +1150,7 @@ function BB:SendMailStep2()
 end
 
 function BB:AttachFailed()
+  BBFLog("AttachFailed")
   local p = self.prep
   if p then p.sending = false end
   self:Cancel("automail")
@@ -1156,6 +1161,7 @@ function BB:AttachFailed()
 end
 
 function BB:SendMailVerify()
+  BBFLog("SendMailVerify")
   local p = self.prep
   if not p or not p.sending or not p.batch then return end
   local missing = {}
@@ -1187,6 +1193,7 @@ function BB:SendMailVerify()
 end
 
 function BB:SendMailFinish()
+  BBFLog("SendMailFinish")
   local p = self.prep
   if not p or not p.sending or not p.batch then return end
   p.stage2 = nil
@@ -1223,9 +1230,12 @@ function BB:SendMailFinish()
   if SendMailFrame_SendMail and SendMailMoney and MoneyInputFrame_SetCopper then
     pcall(MoneyInputFrame_SetCopper, SendMailMoney, cod)
     if SendMailRadioButton_OnClick then pcall(SendMailRadioButton_OnClick, cod > 0 and 2 or 1) end
-    if pcall(SendMailFrame_SendMail) then return end
+    local okSend, errSend = pcall(SendMailFrame_SendMail)
+    BBFLog("SendMailFrame_SendMail -> " .. tostring(okSend) .. " " .. tostring(errSend) .. "  Name='" .. tostring(SendMailNameEditBox and SendMailNameEditBox:GetText()) .. "'")
+    if okSend then return end
   end
   if SetSendMailCOD then pcall(SetSendMailCOD, cod) end
+  BBFLog("SendMail direkt an " .. tostring(p.r.p))
   SendMail(p.r.p, p.subject, body)
 end
 
@@ -1382,6 +1392,7 @@ function BB:MarkSent(r, amount)
 end
 
 function BB:OnMailSent()
+  BBFLog("OnMailSent")
   local p = self.prep
   if not p or not p.sending then return self:OnManualMailSent() end
   p.sending = false
@@ -1417,6 +1428,7 @@ function BB:OnMailSent()
 end
 
 function BB:OnMailFailed()
+  BBFLog("OnMailFailed")
   local p = self.prep
   if not p or not p.sending then return end
   p.sending = false

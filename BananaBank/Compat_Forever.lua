@@ -19,18 +19,20 @@ if not G.C_ChatInfo then
   G.BBFauxScroll = function(h, fn) return G.FauxScrollFrame_OnVerticalScroll(h, fn) end
   G.BBClickMail = function(i) if i then return G.ClickSendMailItemButton(i) end return G.ClickSendMailItemButton() end
   G.BBMailTab = function(i) if G.MailFrameTab_OnClick then return G.MailFrameTab_OnClick(i) end end
+  G.BBFLog = function() end
   return
 end
 
-BananaForever = { version = "0.2.1", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.2.2", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
 local function flog(s)
   local n = table.getn(FE.log) + 1
-  FE.log[n] = (date and date("%H:%M:%S") or "") .. " " .. s
-  if n > 200 then table.remove(FE.log, 1) end
+  FE.log[n] = (date and date("%H:%M:%S") or "") .. " " .. tostring(s)
+  if n > 300 then table.remove(FE.log, 1) end
 end
+G.BBFLog = flog   -- Protokoll fuer /bbfe (im 1.12er Client leere Funktion)
 
 -- ---------------------------------------------------------------- Lua 5.0 -> 5.1
 -- WICHTIG: nur schreiben, wenn der Name fehlt. Jede Zuweisung an ein vorhandenes Global (tinsert, format, floor ...)
@@ -311,6 +313,11 @@ end
 function G.BBMailTab(i)
   local tab = G["MailFrameTab" .. tostring(i)]
   if tab and tab.Click then tab:Click() end
+  -- wechselt das Fenster nicht, die Blizzard-Funktion mit dem Reiter aufrufen
+  if i == 2 and tab and G.SendMailFrame and G.SendMailFrame.IsShown and not G.SendMailFrame:IsShown() and G.MailFrameTab_OnClick then
+    pcall(G.MailFrameTab_OnClick, tab, 2)
+  end
+  flog("Reiter " .. tostring(i) .. ": SendMailFrame sichtbar = " .. tostring(G.SendMailFrame and G.SendMailFrame:IsShown()))
 end
 
 -- ---------------------------------------------------------------- Sonstiges
@@ -319,6 +326,18 @@ shim("GetAddOnMetadata", function(addon, field)
 end)
 shim("IsAddOnLoaded", function(addon) return C_AddOns and C_AddOns.IsAddOnLoaded(addon) end)
 shim("CursorHasItem", function() return G.GetCursorInfo and G.GetCursorInfo() == "item" end)
+
+-- ---------------------------------------------------------------- Ereignisse fuer die Fehlersuche (Post, blockierte Aktionen)
+do
+  local logEvents = { "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "MAIL_SEND_INFO_UPDATE",
+    "UI_ERROR_MESSAGE", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }
+  local ef = origCreateFrame("Frame")
+  for i = 1, table.getn(logEvents) do pcall(ef.RegisterEvent, ef, logEvents[i]) end
+  ef:SetScript("OnEvent", function(self, ev, a1, a2, a3)
+    if ev == "UI_ERROR_MESSAGE" then flog("EVENT " .. ev .. ": " .. tostring(a1) .. " | " .. tostring(a2))
+    else flog("EVENT " .. ev .. ": " .. tostring(a1) .. ", " .. tostring(a2)) end
+  end)
+end
 
 -- ---------------------------------------------------------------- Fehler sammeln (/bbfe)
 local function isOurs(msg)
