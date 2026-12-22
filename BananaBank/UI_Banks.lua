@@ -922,7 +922,7 @@ local MB_METHODS = 3
 local function mbFill(name)
   -- zuerst zum Reiter "Senden" wechseln: das Blizzard-Fenster leert beim Anzeigen unter Umstaenden das Feld
   if SendMailFrame and SendMailFrame.IsVisible and not SendMailFrame:IsVisible() then
-    if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, 2) end
+    pcall(BBMailTab, 2)
   end
   local boxes = mbToBoxes()
   if getn(boxes) == 0 then

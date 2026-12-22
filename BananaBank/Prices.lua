@@ -37,7 +37,7 @@ if ITEM_BIND_ON_PICKUP then BOP[ITEM_BIND_ON_PICKUP] = true end
 function BB:BindOfSlot(bag, slot)
   local t = scanTip()
   t:ClearLines()
-  if bag == -1 then
+  if bag == -1 and not BB_FOREVER then
     if not BankButtonIDToInvSlotID then return "none" end
     t:SetInventoryItem("player", BankButtonIDToInvSlotID(slot))
   else

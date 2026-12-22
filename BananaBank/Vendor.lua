@@ -315,7 +315,7 @@ end
 function BB:ClassOfSlot(bag, slot)
   local t = classTip()
   t:ClearLines()
-  if bag == -1 then
+  if bag == -1 and not BB_FOREVER then
     if not BankButtonIDToInvSlotID then return nil end
     t:SetInventoryItem("player", BankButtonIDToInvSlotID(slot))
   else

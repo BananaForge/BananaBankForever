@@ -10,6 +10,14 @@ BB.BANK_LIST = { -1, 5, 6, 7, 8, 9, 10 }
 -- ------------------------------------------------------------
 -- Scan
 -- ------------------------------------------------------------
+-- Forever liefert nur Datei-IDs; 1.12-Clients brauchen den Namen: aus bekannten Bestaenden uebernehmen
+local function knownIcon(id)
+  for _, snap in pairs(BananaBankDB.snaps) do
+    local it = snap.items and snap.items[id]
+    if it and it.t and it.t ~= "" and string.sub(it.t, 1, 1) ~= "#" then return it.t end
+  end
+end
+
 function BB:ScanContainers(bags)
   local items = {}
   for _, bag in ipairs(bags) do
@@ -31,7 +39,9 @@ function BB:ScanContainers(bags)
           local e = items[id]
           if not e then
             local k, s = self:ItemCategory(id, bind)
-            e = { c = 0, q = q, t = BB.ShortTex(tex), n = name or ("#" .. id), k = k, s = s }
+            local tshort = BB.ShortTex(tex)
+            if string.sub(tshort, 1, 1) == "#" then tshort = knownIcon(id) or tshort end
+            e = { c = 0, q = q, t = tshort, n = name or ("#" .. id), k = k, s = s }
             -- Klassenbeschraenkung ("Classes: Druid"); ein Fehler hier darf nie Items verschwinden lassen
             if self.ClassOfItem then
               local okc, cr = pcall(function() return self:ClassOfItem(id, bag, slot) end)
@@ -942,11 +952,11 @@ function BB:MailSlots()
 end
 
 local function tryClick(index)
-  if not ClickSendMailItemButton then return end
+  if not BBClickMail then return end
   if index then
-    pcall(ClickSendMailItemButton, index)
+    pcall(BBClickMail, index)
   else
-    pcall(ClickSendMailItemButton)
+    pcall(BBClickMail)
   end
   if CursorHasItem() then
     local btn = BBGetGlobal("SendMailItemButton" .. (index or 1))
@@ -999,12 +1009,12 @@ end
 -- das Item liegt dann wieder in seinem Fach.
 function BB:AttachItem(e, index, stage)
   if CursorHasItem() then ClearCursor() end
-  if stage ~= 2 and ClickSendMailItemButton then
+  if stage ~= 2 and BBClickMail then
     PickupContainerItem(e.bag, e.slot)
     if not CursorHasItem() then return false end
     -- genau ein Klick: manche Fenster uebernehmen den Anhang erst einen Moment spaeter
     -- (der Cursor bleibt kurz belegt), ein zweiter Klick haengt ihn doppelt an
-    if self:MailSlots() > 1 then pcall(ClickSendMailItemButton, index) else pcall(ClickSendMailItemButton) end
+    if self:MailSlots() > 1 then pcall(BBClickMail, index) else pcall(BBClickMail) end
     if not CursorHasItem() and mailHasAttachment(index) ~= false then return true end
     return "wait"
   end
@@ -1038,7 +1048,7 @@ function BB:AttachedNow(e, index)
 end
 
 function BB:ClearAttachments()
-  if not ClickSendMailItemButton then return end
+  if not BBClickMail then return end
   for i = 1, self:MailSlots() do
     tryClick(self:MailSlots() > 1 and i or nil)
     if CursorHasItem() then ClearCursor() end
@@ -1094,7 +1104,7 @@ function BB:SendNextMail()
 
   -- Schritt 1: auf den Reiter Senden wechseln. Der Client nimmt einen Anhang
   -- erst an, wenn dieser Reiter offen ist, und braucht dafuer einen Moment.
-  if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, 2) end
+  pcall(BBMailTab, 2)
   p.sending = true
   self:After(0.3, function() BB:SendMailStep2() end, "mailstep")
 end
@@ -1222,7 +1232,14 @@ end
 -- Von Hand verschickte Post an den Anfragenden zaehlt auf die bestaetigte Anfrage: beim Absenden die Anhaenge merken,
 -- beim Erfolg buchen. Briefe des Addons selbst laufen ueber den eigenen Ablauf.
 function BB:HookSend()
-  if BB_FOREVER then return end
+  if BB_FOREVER then
+    if self.sendHooked or not hooksecurefunc then return end
+    self.sendHooked = true
+    hooksecurefunc("SendMail", function(to, subject, body)
+      if BB:IsBank() and not (BB.prep and BB.prep.sending) then BB:CaptureManualMail(to) end
+    end)
+    return
+  end
   if self.sendHooked or not SendMail then return end
   self.sendHooked = true
   local orig = SendMail
@@ -1749,10 +1766,38 @@ function BB:InboxWatch(init)
 end
 
 function BB:HookMail()
-  if BB_FOREVER then return end
   if self.mailHooked then return end
   self.mailHooked = true
   self:HookSend()
+  if BB_FOREVER then
+    -- Forever: Blizzard-Funktionen nicht ersetzen, nur mitlesen (hooksecurefunc laeuft nach dem Aufruf; der Brief ist da noch lesbar)
+    if not hooksecurefunc then return end
+    local function warn()
+      if not BB:IsBank() and BB:MayBeBank(BB:Me()) and not BB.warnedNoBank then
+        BB.warnedNoBank = true
+        BB:Print("|cffff8000" .. BB.T("MSG_MAIL_NOTBANK") .. "|r")
+      end
+    end
+    hooksecurefunc("TakeInboxItem", function(i, j) warn() BB:OnTakeInbox(i, true, j) end)
+    hooksecurefunc("TakeInboxMoney", function(i) warn() BB:OnTakeInbox(i, false) end)
+    if AutoLootMailItem then
+      hooksecurefunc("AutoLootMailItem", function(i)
+        warn()
+        if BB:IsBank() then
+          local _, _, _, _, money, cod, _, hasItem = GetInboxHeaderInfo(i)
+          if hasItem and hasItem ~= 0 then
+            for j = 1, 12 do
+              local nm = BBGetInboxItem(i, j)
+              if not nm then break end
+              BB:OnTakeInbox(i, true, j)
+            end
+          end
+          if money and money > 0 and not (cod and cod > 0) then BB:OnTakeInbox(i, false) end
+        end
+      end)
+    end
+    return
+  end
   local function warnNotBank()
     if not BB:IsBank() and BB:MayBeBank(BB:Me()) and not BB.warnedNoBank then
       BB.warnedNoBank = true

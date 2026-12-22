@@ -153,12 +153,18 @@ end
 
 function BB.ShortTex(tex)
   if not tex then return "" end
+  -- Forever liefert Datei-IDs (Zahlen): als "#<ID>" merken; Namen aus anderen Bestaenden ersetzen das spaeter
+  if type(tex) == "number" then return "#" .. tex end
   local _, _, short = string.find(tex, "[Ii]cons\\(.+)$")
   return short or tex
 end
 
 function BB.FullTex(short)
   if not short or short == "" then return "Interface\\Icons\\INV_Misc_QuestionMark" end
+  if string.sub(short, 1, 1) == "#" then
+    if BB_FOREVER then return tonumber(string.sub(short, 2)) or "Interface\\Icons\\INV_Misc_QuestionMark" end
+    return "Interface\\Icons\\INV_Misc_QuestionMark"
+  end
   if string.find(short, "\\") then return short end
   return "Interface\\Icons\\" .. short
 end

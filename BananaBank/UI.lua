@@ -1276,7 +1276,7 @@ function UI:BuildThanks()
   tf.nameBox = nb
   local mail = self:Button(tf, 130, 24, "BTN_MAILBOX", function()
     if MailFrame and MailFrame:IsVisible() and SendMailNameEditBox then
-      if MailFrameTab_OnClick then MailFrameTab_OnClick(2) end
+      pcall(BBMailTab, 2)
       SendMailNameEditBox:SetText(BB.DONATE_NAME)
       SendMailSubjectEditBox:SetText("BananaForge")
       tf:Hide()

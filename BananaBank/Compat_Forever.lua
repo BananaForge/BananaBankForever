@@ -17,10 +17,12 @@ if not G.C_ChatInfo then
   G.BBGetInboxItem = G.GetInboxItem
   G.BBgfind = string.gfind
   G.BBFauxScroll = function(h, fn) return G.FauxScrollFrame_OnVerticalScroll(h, fn) end
+  G.BBClickMail = function(i) if i then return G.ClickSendMailItemButton(i) end return G.ClickSendMailItemButton() end
+  G.BBMailTab = function(i) if G.MailFrameTab_OnClick then return G.MailFrameTab_OnClick(i) end end
   return
 end
 
-BananaForever = { version = "0.1.3", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.2.0", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -153,6 +155,10 @@ local function patchFrame(f)
       if not ok then FE.skipped[ev] = true flog("Ereignis nicht vorhanden: " .. tostring(ev)) end
     end)
   end
+  if f.SetBagItem and f.NumLines then
+    local oBag = f.SetBagItem
+    rawset(f, "SetBagItem", function(self, bag, slot) return oBag(self, FE.RealBag and FE.RealBag(bag) or bag, slot) end)
+  end
   if f.CreateTexture then
     local oTex = f.CreateTexture
     rawset(f, "CreateTexture", function(self, name, layer, a, b)
@@ -187,6 +193,11 @@ end
 
 local OWN = { "BananaBank", "BananaPresence", "BananaActivity", "BB" }
 function G.BBGetGlobal(name)
+  -- 1.12: SendMailItemButton1..; Forever: SendMailAttachment1..12
+  if type(name) == "string" then
+    local n = tonumber(string.sub(name, 19))
+    if string.sub(name, 1, 18) == "SendMailItemButton" and n then return G["SendMailAttachment" .. n] end
+  end
   local o = G[name]
   if type(o) == "table" and type(name) == "string" and o.SetScript then
     for i = 1, table.getn(OWN) do
@@ -226,22 +237,56 @@ end)
 shim("GuildRoster", function() if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() end end)
 
 -- ---------------------------------------------------------------- Taschen / Items
+-- BananaBank rechnet weiter mit den 1.12-Nummern: Taschen 0-4, -1 = Bank, 5-10 = Bankfaecher.
+-- In Forever heisst das: -1 -> Bank-Tab 6 ("Turtle bank"), Fach k (5..12) -> Tab k+2 (7..14). Der echte
+-- Reagenzien-Platz 5 und der Schluesselbund -1 werden von BananaBank nicht benutzt.
 local C = C_Container
-shim("GetContainerNumSlots", function(bag) return C and C.GetContainerNumSlots(bag) or 0 end)
-shim("GetContainerItemLink", function(bag, slot) return C and C.GetContainerItemLink(bag, slot) end)
+local function R(bag)
+  if bag == -1 then return 6 end
+  if bag and bag >= 5 and bag <= 12 then return bag + 2 end
+  return bag
+end
+FE.RealBag = R
+shim("GetContainerNumSlots", function(bag) return C and C.GetContainerNumSlots(R(bag)) or 0 end)
+shim("GetContainerItemLink", function(bag, slot) return C and C.GetContainerItemLink(R(bag), slot) end)
 shim("GetContainerItemInfo", function(bag, slot)
-  local i = C and C.GetContainerItemInfo(bag, slot)
+  local i = C and C.GetContainerItemInfo(R(bag), slot)
   if not i then return nil end
   -- 1.12: Textur, Anzahl, gesperrt, Qualitaet, lesbar
   return i.iconFileID, i.stackCount, i.isLocked, i.quality, i.isReadable, i.hasLoot, i.hyperlink
 end)
-shim("PickupContainerItem", function(bag, slot) return C.PickupContainerItem(bag, slot) end)
-shim("SplitContainerItem", function(bag, slot, n) return C.SplitContainerItem(bag, slot, n) end)
-shim("UseContainerItem", function(bag, slot, a, b) return C.UseContainerItem(bag, slot, a, b) end)
-shim("GetBagName", function(bag) return C and C.GetBagName(bag) end)
--- Bank: neue Tab-Bank, die alte Plaetze-Logik gibt es nicht mehr (TODO Bank-Scan neu)
-shim("GetNumBankSlots", function() return 0, false end)
-shim("GetBankSlotCost", function() return 0 end)
+shim("PickupContainerItem", function(bag, slot) return C.PickupContainerItem(R(bag), slot) end)
+shim("SplitContainerItem", function(bag, slot, n) return C.SplitContainerItem(R(bag), slot, n) end)
+shim("UseContainerItem", function(bag, slot, a, b) return C.UseContainerItem(R(bag), slot, a, b) end)
+-- Name des eingesetzten Bank-Fachs: aus dem Gegenstand im Inventarplatz der Tasche (sonst leer)
+shim("GetBagName", function(bag)
+  local real = R(bag)
+  if real >= 7 then
+    local okInv, inv = pcall(C.ContainerIDToInventoryID, real)
+    if okInv and inv then
+      local link = G.GetInventoryItemLink and G.GetInventoryItemLink("player", inv)
+      if link then
+        local name = string.match and string.match(link, "%[(.-)%]")
+        if name then return name end
+        local id = tonumber(string.match and string.match(link, "item:(%d+)") or "")
+        if id then return C_Item.GetItemNameByID(id) end
+      end
+    end
+    return nil
+  end
+  return C and C.GetBagName(real)
+end)
+-- Bank-Fach-Plaetze: Forever hat Bank-Tabs; Tab 1 ist die Bank selbst, jeder weitere ein Fach
+local CHAR = 0
+shim("GetNumBankSlots", function()
+  local ok, n = pcall(C_Bank.FetchNumPurchasedBankTabs, CHAR)
+  n = (ok and tonumber(n)) or 1
+  return math.max(0, n - 1), false
+end)
+shim("GetBankSlotCost", function()
+  local ok, d = pcall(C_Bank.FetchNextPurchasableBankTabData, CHAR)
+  return (ok and type(d) == "table" and d.tabCost) or 0
+end)
 shim("GetItemInfo", function(a) return C_Item.GetItemInfo(a) end)
 shim("GetItemCount", function(a, b, c) return C_Item.GetItemCount(a, b, c) end)
 
@@ -250,6 +295,16 @@ shim("GetItemCount", function(a, b, c) return C_Item.GetItemCount(a, b, c) end)
 function G.BBGetInboxItem(index, j)
   local name, id, tex, count, quality, usable = G.GetInboxItem(index, j or 1)
   return name, tex, count, quality, usable
+end
+
+-- Anhang einlegen: Forever braucht den Anhangsplatz (1..12), 1.12 kennt nur einen
+function G.BBClickMail(index)
+  return G.ClickSendMailItemButton(index or 1)
+end
+-- Reiter "Senden" des Postfensters
+function G.BBMailTab(i)
+  local tab = G["MailFrameTab" .. tostring(i)]
+  if tab and tab.Click then tab:Click() end
 end
 
 -- ---------------------------------------------------------------- Sonstiges
