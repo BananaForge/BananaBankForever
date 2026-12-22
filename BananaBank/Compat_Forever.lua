@@ -20,7 +20,7 @@ if not G.C_ChatInfo then
   return
 end
 
-BananaForever = { version = "0.1.2", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.1.3", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -327,8 +327,144 @@ local function report()
 end
 FE.Report = report
 
+-- ---------------------------------------------------------------- Diagnose fuer Bank/Taschen/Post (nur lesen)
+local function dump(v, depth)
+  if type(v) ~= "table" then return tostring(v) end
+  if (depth or 0) <= 0 then return "{...}" end
+  local keys, n = {}, 0
+  for k in pairs(v) do n = n + 1 keys[n] = k end
+  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+  local parts = {}
+  for i = 1, math.min(n, 30) do parts[i] = tostring(keys[i]) .. "=" .. dump(v[keys[i]], (depth or 1) - 1) end
+  return "{" .. table.concat(parts, ", ") .. (n > 30 and ", ..." or "") .. "}"
+end
+local function packed(...)
+  local t = { ... }
+  local n = select("#", ...)
+  local parts = {}
+  for i = 1, math.min(n, 16) do
+    local v = t[i]
+    local d = type(v)
+    if d == "table" then d = dump(v, 2) elseif d == "string" then d = '"' .. string.sub(v, 1, 40) .. '"' else d = tostring(v) end
+    parts[i] = d
+  end
+  return n .. " Werte: " .. table.concat(parts, " | ")
+end
+local function call(name, ...)
+  local f = G[name]
+  if type(f) ~= "function" then return name .. ": fehlt" end
+  return name .. ": " .. packed(pcall(f, ...))
+end
+local function enumList(e)
+  if type(e) ~= "table" then return "fehlt" end
+  local keys, n = {}, 0
+  for k, v in pairs(e) do n = n + 1 keys[n] = tostring(k) .. "=" .. tostring(v) end
+  table.sort(keys)
+  return table.concat(keys, ", ")
+end
+
+local function diagBank()
+  local o = { "== Bank/Taschen-Diagnose " .. (date and date("%H:%M:%S") or "") .. " ==" }
+  local function add(x) o[table.getn(o) + 1] = x end
+  add("BankFrame sichtbar: " .. tostring(G.BankFrame and G.BankFrame:IsShown()) .. "   (am offenen Bank-Fenster ausfuehren!)")
+  add("Enum.BagIndex: " .. enumList(Enum and Enum.BagIndex))
+  add("Enum.BankType: " .. enumList(Enum and Enum.BankType))
+  add("")
+  add("-- Container-Plaetze (ID: Plaetze, Name, belegt) --")
+  for bag = -3, 20 do
+    local okn, n = pcall(C_Container.GetContainerNumSlots, bag)
+    local okname, name = pcall(C_Container.GetBagName, bag)
+    if (okn and n and n > 0) or (okname and name) then
+      local used = 0
+      for slot = 1, (okn and n or 0) do
+        local okl, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+        if okl and info then used = used + 1 end
+      end
+      add(bag .. ": " .. tostring(n) .. " Plaetze, Name " .. tostring(name) .. ", belegt " .. used)
+    end
+  end
+  add("")
+  add("-- C_Bank --")
+  for _, t in ipairs({ "Character", "Account", "Guild" }) do
+    local tv = Enum and Enum.BankType and Enum.BankType[t]
+    if tv ~= nil then
+      add(t .. " (" .. tostring(tv) .. "): CanViewBank " .. packed(pcall(C_Bank.CanViewBank, tv)))
+      add("   FetchNumPurchasedBankTabs " .. packed(pcall(C_Bank.FetchNumPurchasedBankTabs, tv)))
+      add("   FetchPurchasedBankTabIDs " .. packed(pcall(C_Bank.FetchPurchasedBankTabIDs, tv)))
+      add("   FetchPurchasedBankTabData " .. packed(pcall(C_Bank.FetchPurchasedBankTabData, tv)))
+      add("   FetchNextPurchasableBankTabData " .. packed(pcall(C_Bank.FetchNextPurchasableBankTabData, tv)))
+      add("   FetchMaxNumBankTabs " .. packed(pcall(C_Bank.FetchMaxNumBankTabs, tv)))
+    end
+  end
+  add("FetchViewableBankTypes " .. packed(pcall(C_Bank.FetchViewableBankTypes)))
+  add("CanUseBank(Character) " .. packed(pcall(C_Bank.CanUseBank, Enum and Enum.BankType and Enum.BankType.Character)))
+  add("")
+  add("-- Item-Info (erster belegter Platz in Tasche 0) --")
+  for slot = 1, 40 do
+    local okl, info = pcall(C_Container.GetContainerItemInfo, 0, slot)
+    if okl and info then
+      add("Platz " .. slot .. ": " .. dump(info, 2))
+      add("Link: " .. tostring(C_Container.GetContainerItemLink(0, slot)))
+      local ok2, a, b, c = pcall(C_Item.GetItemInfo, info.itemID)
+      add("C_Item.GetItemInfo: " .. packed(pcall(C_Item.GetItemInfo, info.itemID)))
+      -- Tooltip-Scan (Bindung): versteckter Tooltip lesen
+      local okt, tip = pcall(origCreateFrame, "GameTooltip", "BBFETip", nil, "GameTooltipTemplate")
+      if okt and tip then
+        tip:SetOwner(UIParent, "ANCHOR_NONE")
+        pcall(tip.SetBagItem, tip, 0, slot)
+        for i = 1, 8 do
+          local fs = G["BBFETipTextLeft" .. i]
+          local txt = fs and fs.GetText and fs:GetText()
+          if txt then add("   Tooltip-Zeile " .. i .. ": " .. tostring(txt)) end
+        end
+        add("   C_TooltipInfo.GetBagItem: " .. (C_TooltipInfo and C_TooltipInfo.GetBagItem and "vorhanden" or "fehlt"))
+      else
+        add("Tooltip-Erzeugung: " .. tostring(tip))
+      end
+      break
+    end
+  end
+  return table.concat(o, "\n")
+end
+
+local function diagMail()
+  local o = { "== Post-Diagnose " .. (date and date("%H:%M:%S") or "") .. " ==" }
+  local function add(x) o[table.getn(o) + 1] = x end
+  add("MailFrame sichtbar: " .. tostring(G.MailFrame and G.MailFrame:IsShown()) .. "   (am offenen Briefkasten ausfuehren!)")
+  add("ATTACHMENTS_MAX_SEND=" .. tostring(G.ATTACHMENTS_MAX_SEND) .. "  ATTACHMENTS_MAX_RECEIVE=" .. tostring(G.ATTACHMENTS_MAX_RECEIVE))
+  add(call("GetInboxNumItems"))
+  local okn, num = pcall(G.GetInboxNumItems)
+  num = (okn and tonumber(num)) or 0
+  for i = 1, math.min(num, 3) do
+    add("Brief " .. i .. ":")
+    add("   " .. call("GetInboxHeaderInfo", i))
+    for j = 1, 2 do add("   " .. call("GetInboxItem", i, j)) end
+    add("   " .. call("GetInboxText", i))
+    add("   GetInboxItemLink(i,1): " .. packed(pcall(G.GetInboxItemLink, i, 1)))
+  end
+  add("")
+  add("-- Senden (offene Anhangsplaetze) --")
+  for j = 1, 3 do add(call("GetSendMailItem", j)) end
+  add(call("GetSendMailMoney"))
+  add(call("GetSendMailCOD"))
+  add(call("GetSendMailPrice"))
+  add("SendMailNameEditBox: " .. tostring(G.SendMailNameEditBox ~= nil) .. "  SendMailMailButton: " .. tostring(G.SendMailMailButton ~= nil))
+  add("SendMailAttachment1: " .. tostring(G.SendMailAttachment1 ~= nil))
+  add("SendMailFrame.SendMailAttachments: " .. tostring(G.SendMailFrame and G.SendMailFrame.SendMailAttachments ~= nil))
+  add("")
+  add("-- C_Mail (Methoden) --")
+  local keys, n = {}, 0
+  for k in pairs(C_Mail or {}) do n = n + 1 keys[n] = k end
+  table.sort(keys)
+  add(table.concat(keys, ", "))
+  add(call("HasNewMail"))
+  return table.concat(o, "\n")
+end
+
 G.SLASH_BBFE1 = "/bbfe"
 G.SlashCmdList["BBFE"] = function(msg)
+  if msg == "bank" then showText(diagBank()) return end
+  if msg == "mail" then showText(diagMail()) return end
   if msg == "clear" then FE.errors = {} FE.log = {} DEFAULT_CHAT_FRAME:AddMessage("BananaForever: Fehlerliste geleert") return end
   showText(report())
 end
