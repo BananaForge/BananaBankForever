@@ -23,7 +23,7 @@ if not G.C_ChatInfo then
   return
 end
 
-BananaForever = { version = "0.2.4", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.2.5", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -338,7 +338,11 @@ do
   local ef = origCreateFrame("Frame")
   for i = 1, table.getn(logEvents) do pcall(ef.RegisterEvent, ef, logEvents[i]) end
   ef:SetScript("OnEvent", function(self, ev, a1, a2, a3)
-    if ev == "UI_ERROR_MESSAGE" then flog("EVENT " .. ev .. ": " .. tostring(a1) .. " | " .. tostring(a2))
+    if ev == "UI_ERROR_MESSAGE" then
+      -- nur waehrend Post/Lieferung protokollieren, sonst fuellen Zauber-Meldungen ("Spell is not ready") das Protokoll
+      local mailOpen = G.MailFrame and G.MailFrame.IsShown and G.MailFrame:IsShown()
+      local active = G.BananaBank and G.BananaBank.prep
+      if mailOpen or active then flog("EVENT " .. ev .. ": " .. tostring(a1) .. " | " .. tostring(a2)) end
     else flog("EVENT " .. ev .. ": " .. tostring(a1) .. ", " .. tostring(a2)) end
   end)
 end
