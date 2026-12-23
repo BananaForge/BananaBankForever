@@ -182,6 +182,7 @@ end)
 if ChatFrame_AddMessageEventFilter and BB_FOREVER and not P.hooked then
 	P.hooked = true
 	ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL", function(frame, ev, msg)
+		if issecretvalue and issecretvalue(msg) then return end
 		if msg and string.sub(msg, 1, string.len(P.MARK)) == P.MARK then return true end
 	end)
 elseif ChatFrame_OnEvent and not P.hooked then

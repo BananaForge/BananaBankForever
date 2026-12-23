@@ -23,7 +23,7 @@ if not G.C_ChatInfo then
   return
 end
 
-BananaForever = { version = "0.2.3", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.2.4", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -73,6 +73,10 @@ local function wrapHandler(name, fn)
   if type(fn) ~= "function" then return fn end
   if name == "OnEvent" then
     return function(self, ev, a1, a2, a3, a4, a5, a6, a7, a8, a9)
+      -- Im Kampf/Bossbegegnungen sind Chat- und Addon-Texte "geheime Werte": damit kann Addon-Code nicht rechnen
+      -- (string.sub & Co. werfen Fehler). Solche Ereignisse ueberspringen.
+      local sec = G.issecretvalue
+      if sec and (sec(a1) or sec(a2) or sec(a3) or sec(a4)) then return end
       local ot, oe = G.this, G.event
       local o1, o2, o3, o4 = G.arg1, G.arg2, G.arg3, G.arg4
       setArgs(self, ev, a1, a2, a3, a4, a5, a6, a7, a8, a9)
