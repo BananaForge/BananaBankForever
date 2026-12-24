@@ -1,0 +1,28 @@
+## Interface: 16001
+## Title: BananaLoot Raider |cff33ff99(SR/Roll-Sync fuer Raider)|r |cff66ccff(Forever)|r
+## Title-deDE: BananaLoot Raider |cff33ff99(SR/Roll-Sync fuer Raider)|r |cff66ccff(Forever)|r
+## Notes: Slim companion addon to BananaLoot for raiders (no master loot) - version for the OctoWoW Forever client (same folder also runs in the 1.12 client with Interface 11200).
+## Notes-deDE: Schlankes Begleit-Addon zu BananaLoot fuer Raider (kein Masterloot) - Fassung fuer den OctoWoW-Forever-Client (derselbe Ordner laeuft im 1.12er Client mit Interface 11200).
+## Author: BananaForge
+## Version: 1.19
+## SavedVariables: BananaLootRaider_DB
+## X-Website: https://github.com/bananaforge/bananabankforever
+
+Compat_Forever.lua
+Loot_Forever.lua
+BananaLootRaiderTheme.lua
+BananaLootRaiderItemDB.lua
+BananaLootRaiderItemInfoExtra.lua
+BananaLootRaider.lua
+BananaLootRaiderItemTip.lua
+BananaLootRaiderUI.lua
+BananaLootRaiderExtra.lua
+BananaLootRaiderZoneLoot.lua
+BananaLootRaiderPrefetch.lua
+BananaLootRaiderRaidLoot.lua
+BananaLootRaiderCode.lua
+BananaLootRaiderBossData.lua
+BananaLootRaiderBossHelp.lua
+BananaLootRaiderBossTest.lua
+BananaLootRaiderSRList.lua
+BananaLootRaiderRollFor.lua

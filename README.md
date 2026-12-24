@@ -59,6 +59,47 @@ Alle Dateien laufen in Lua 5.0 und 5.1 (geprueft mit dem Lua-5.0.3-Compiler). Im
 Einzige Anpassung: die erste Zeile von `BananaBank.toc` im 1.12er Ordner auf `## Interface: 11200` setzen (oder im Addon-Menue
 "Load out of date AddOns" anhaken). Im Forever-Ordner bleibt `## Interface: 16001`.
 
+## BananaLoot und BananaLoot Raider (Forever-Fassung)
+
+Ordner `BananaLoot/` (Masterloot, Soft-Reserve, SR+; Stand 3.76 des 1.12er Repos [BananaLoot](https://github.com/BananaForge/BananaLoot)) und
+`BananaLootRaider/` (Begleit-Addon fuer Raider; Stand 1.19, Repo [BananaLoot-Raider](https://github.com/BananaForge/BananaLoot-Raider)).
+Beide werden wie BananaGuild **nicht von Hand gepflegt**, sondern aus dem 1.12er Code erzeugt:
+
+    python3 tools/port_bananaloot.py <Pfad BananaLoot> <Pfad BananaLoot-Raider>
+    LUAC50=<Lua-5.0-Pruefer> python3 tools/port_bananaloot.py <Pfad BananaLoot> <Pfad BananaLoot-Raider>   # dazu Lua-5.0-Parse-Test
+
+Das Skript stellt den Code auf die `BB`-/`BL`-Wrapper um (jede gezielte Aenderung muss genau einmal passen, sonst bricht es ab). Von Hand gepflegt:
+`tools/Loot_Forever.lua` (wird in beide Ordner kopiert) und `BananaGuild/Compat_Forever.lua` (Compat-Schicht, ebenfalls in beide kopiert, jetzt 0.8.0).
+
+Was angepasst ist:
+* `.toc` mit `## Interface: 16001`, `Compat_Forever.lua` und `Loot_Forever.lua` zuerst; Daten bleiben in `BananaLoot_DB` / `BananaLootRaider_DB`.
+* Gruppe: `GetNumRaidMembers`/`GetNumPartyMembers`/`IsRaidLeader`/`IsPartyLeader` als Shims; `GetRaidRosterInfo` -> `BLRaidRoster` (Realm abgeschnitten).
+  Die alten Ereignisse `RAID_ROSTER_UPDATE`/`PARTY_MEMBERS_CHANGED` werden (Compat 0.8.0) auf `GROUP_ROSTER_UPDATE` umgeleitet, der Handler sieht weiter den alten Namen.
+* Beute: `GetLootMethod`/`SetLootMethod` -> `BLGetLootMethod`/`BLSetLootMethod` (Zahl-Methode und `C_PartyInfo` werden auf die 1.12-Werte abgebildet),
+  `GetLootSlotInfo` -> `BLLootSlotInfo` (Qualitaet steht in Forever an anderer Stelle), `GetMasterLootCandidate` -> `BLMasterCandidate`.
+* Chat/Addon-Nachrichten: `SendChatMessage`/`SendAddonMessage` -> `BLSendChat`/`BLSendAddon` (Prefix `BananaLoot` wird beim Laden angemeldet, Absender ohne `-Realm`,
+  Nachrichten ueber 255 Bytes werden nicht gesendet). Der Testlauf von BananaLoot ersetzt keine globalen Funktionen mehr, sondern setzt `BL_ChatHook`/`BL_AddonHook`.
+* Sounds: `PlaySound("Name")` -> `BLPlaySound` (ueber `SOUNDKIT`).
+* Rueckfrage-Dialoge: eigenes Fenster statt `StaticPopupDialogs` (Eintraege in Blizzards Tabelle wuerden Blizzards Popup-Code "tainten"); gleiche Schnittstelle.
+* Shift-Klick auf ein Gegenstandsicon fuegt den Link ins Chat-Eingabefeld (`BLChatInsert`), Scrollleisten ueber `BLCreateSlider` (Rueckfall ohne `UIPanelScrollBarTemplate`).
+* **LFM im Weltkanal:** Beitraege in oeffentliche Kanaele sendet Forever nur bei Klick/Tastendruck. Der Start-Knopf sendet direkt; ein Zeitgeber-Beitrag wird am fehlenden Echo
+  erkannt und geht ab dann beim naechsten Klick in die Spielwelt bzw. der naechsten Bewegungs-/Fertigkeitstaste mit raus (wie bei der Gildensuche von BananaGuild). `/blfe auto` beginnt wieder bei "direkt senden".
+* Diagnose: `/blfe` (Fenster zum Kopieren): Gruppe, Beute-Funktionen (roh und umgerechnet), Kanal-Modus, Prefix, dazu das `/bbfe`-Protokoll.
+
+**Noch nicht im echten Forever-Client getestet** (nur mit einem Forever-Stub: `tools/test_loot/`, `lua5.1 scen.lua` im Ordner; laedt beide Addons, simuliert Raid, Beute-Fenster,
+Fluestern von `Name-Realm`, Roll, Vergabe, Roll-Sync zum Raider, Dialoge, LFM). Besonders unsicher, bitte zuerst pruefen und `/blfe` zurueckschicken:
+1. **Meister-Plunderer:** Forever liefert bei `GetLootMethod` evtl. keine Ziel-IDs. Dann gilt der Gruppenleiter als Meister-Plunderer (siehe `/blfe`, Abschnitt Beute).
+2. **Vergabe:** `GiveMasterLoot(slot, index)` mit den Namen aus `GetMasterLootCandidate(slot, i)`, nur bei offenem Beute-Fenster.
+3. **Ansagen:** `RAID`/`RAID_WARNING`/`PARTY`-Nachrichten (Roll-Ansagen) kommen aus Zeitgebern; laut Doku nur oeffentliche Kanaele sind gesperrt. `SAY` als Ansage-Kanal koennte gesperrt sein.
+4. **Rolls lesen:** im Kampf sind Chattexte "geheim" und werden uebersprungen (Compat). Rolls ausserhalb des Kampfes sollten gelesen werden.
+5. Der Erkennungstext der Roll-Meldung und die ID-Abweichungen einzelner Items (siehe `FOREVER_PORTING.md`) betreffen vor allem den Namensabgleich.
+
+### Test im Forever-Client
+1. Ordner `BananaLoot/` (Masterloot) und/oder `BananaLootRaider/` (Raider) nach `_classic_beta_/Interface/AddOns/` kopieren (Ordnernamen genau so, wegen der Logo-Pfade).
+2. `/console scriptErrors 1`, einloggen. `/bl` bzw. das Raider-Fenster oeffnen.
+3. `/blfe` zeigt die Diagnose zum Kopieren, `/bbfe` die gesammelten Fehler. Beides zurueckschicken.
+4. Mit einem zweiten Client (1.12er BananaLoot/Raider) pruefen, ob Roll-Sync und SR-Code ankommen.
+
 ## BananaGuild (Forever-Fassung)
 
 Ordner `BananaGuild/` ist die Forever-Fassung des Gildenmanagers BananaGuild (Stand 2.9.2 des 1.12er Repos
@@ -124,3 +165,36 @@ Test im Forever-Client: Ordner `BananaCraft/` nach `_classic_beta_/Interface/Add
 1. `/bc` oeffnet den Katalog.
 2. Berufsfenster oeffnen, dann `/bcfe`: Diagnose-Fenster zum Kopieren (vorhandene Funktionen von `C_TradeSkillUI`, Beispielrezepte mit Reagenzien, Fertigkeiten). **Diesen Text zurueckschicken**, falls das Scannen nicht klappt.
 3. `/bc scan` bzw. `/bc rescan` und `/bc debug` zeigen, was gescannt wurde. Fehler sammelt `/bbfe`.
+
+## BananaLootline (Forever-Fassung)
+
+Ordner `BananaLootline/` ist die Forever-Fassung des Gear- und Lootline-Planers BananaLootline (Stand 0.24.6 des 1.12er Repos
+[BananaLootline](https://github.com/BananaForge/BananaLootline)). Wie BananaGuild wird sie **nicht von Hand gepflegt**, sondern erzeugt:
+
+    python3 tools/port_bananalootline.py <Pfad zum BananaLootline-Checkout>        # schreibt BananaLootline/ neu
+    LUAC50=<Pfad zu luac 5.0.3> python3 tools/port_bananalootline.py <Pfad>        # dazu Lua-5.0-Parse-Test
+    cd BananaLootline && lua5.1 ../tools/test_forever_lootline.lua                  # Lauftest mit Forever-Stub
+
+Von Hand gepflegt: `BananaLootline/Lootline_Forever.lua`. `Compat_Forever.lua` und `BananaPresence.lua` kopiert das Skript aus `BananaBank/`.
+
+Was angepasst ist:
+* `.toc` mit `## Interface: 16001`, `Compat_Forever.lua` und `Lootline_Forever.lua` zuerst.
+* `CreateFrame/getglobal/string.gfind` -> `BBCreateFrame/BBGetGlobal/BBgfind` (Handler mit `this`/`arg1`, `BackdropTemplate`).
+* Item-Tooltip: 1.12 ersetzt `GameTooltip.SetHyperlink/SetBagItem/SetInventoryItem/SetLootItem/Hide`. In Forever nur `hooksecurefunc` und
+  `HookScript("OnHide")`, der Link kommt aus `GameTooltip:GetItem()` (kein Taint).
+* Auswahlmenues (Spezialisierung, Quellen, Statgewichte, Werte-Kaesten): Forever ruft `func(button)` statt `this` zu setzen.
+* `GetInventorySlotInfo` -> `BLLSlotInfo`: unbekannte alte Platznamen (`RangedSlot`, `AmmoSlot`) werfen im neuen Client einen Fehler, dann gilt die 1.12-Nummer.
+* Talente (`BLLGetTalentTabInfo`, auch mit vorangestellter Nummer), Ruf (`C_Reputation`), Addon-Liste (`C_AddOns`) in 1.12-Reihenfolge.
+* Charakterwerte-Kaesten mit `pcall` (moegliche "geheime" Kampfwerte), Minimap-Knopf mit den Forever-Massen.
+
+Noch **nicht im echten Forever-Client getestet** (nur mit dem Forever-Stub). Unsicher sind vor allem: Talenterkennung (sonst Spezialisierung
+im Fenster waehlen), Waffenfertigkeiten (`GetNumSkillLines`), das Lehrerfenster (Extras-Lasche) und ob die Tooltip-Zeilen des neuen Clients
+(z. B. "+5 Agility") so aussehen wie in 1.12. Gegenstaende mit abweichender Item-ID im Forever-Client werden in der eingebauten Datenbank nicht gefunden.
+
+### Test im Forever-Client
+1. Ordner `BananaLootline/` nach `_classic_beta_/Interface/AddOns/BananaLootline` kopieren (der Ordnername muss `BananaLootline` heissen, wegen der Bilder).
+2. `/console scriptErrors 1`, einloggen. Die Lademeldung endet mit `Forever /bllfe`.
+3. `/bll` oeffnet das Fenster, "Upgrades suchen" starten, `/bll selftest`.
+4. `/bllfe` zeigt eine Diagnose zum Kopieren (Strg+A, Strg+C): Client, Lootline-Fehler, Talente roh und gelesen, Ausruestungsplaetze,
+   Tooltip-Zeilen und gelesene Werte des ersten angelegten Gegenstands, Zustand der Suche, vorhandene Funktionen, dazu der Bericht von `/bbfe`.
+5. Text aus `/bllfe` zurueckschicken.
