@@ -84,6 +84,8 @@ Was angepasst ist:
   (Echo als `CHAT_MSG_CHANNEL`). Kommt ein automatischer Beitrag nicht an, schaltet BananaGuild in den **Klick-Modus** (`db.foreverClickPost`): statt zu senden
   erscheint ein Fenster mit dem Text, ein Klick auf "Jetzt posten" sendet ihn. Der Knopf "Jetzt einmal posten" sendet direkt (ist ein Klick).
   `/bgfe` zeigt das Ergebnis der letzten Pruefung, `/bgfe auto` probiert das automatische Senden wieder.
+  **Bestaetigt im echten Client (Test 24.12.):** `ADDON_ACTION_BLOCKED: BananaGuild` beim automatischen Senden, per Klick kommt der Beitrag an.
+  `/bgd post` sendet sofort einen Beitrag (als Makro oder auf eine Taste legbar, das ist ebenfalls ein Klick).
 * Im Kampf/bei Bossen "geheime" Chat-Werte werden uebersprungen (macht `Compat_Forever.lua` fuer alle Ereignisse).
 
 Nicht in Forever nutzbar: der Reiter "Raids & Teilnehmer" und der Raider Check zaehlen Raids aus dem **BananaLoot**-Verlauf, BananaLoot gibt es nur im 1.12er Client.

@@ -839,6 +839,10 @@ local function Slash(msg)
 	elseif cmd == "selftest" or cmd == "test" then
 		BG.UI.Show("selftest")
 		BG.SelfTest.Run()
+	elseif cmd == "post" and BB_FOREVER then
+		BG.Recruit.manualPost = true
+		BG.Recruit.PostNow()
+		BG.Recruit.manualPost = nil
 	elseif cmd == "recruit" then
 		local sub = string.lower(rest or "")
 		if sub == "start" then BG.Recruit.Start() elseif sub == "stop" then BG.Recruit.Stop() else BG.UI.Show("recruit") end

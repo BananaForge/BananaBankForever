@@ -176,6 +176,16 @@ patch("UI.lua",
 		BG.Recruit.manualPost = nil
 	end)""")
 
+
+# Core: /bgd post = ein Beitrag sofort (ein Befehl aus dem Chat oder einem Makro/einer Taste ist ein Klick und darf in den Kanal senden)
+patch("Core.lua",
+"""	elseif cmd == "recruit" then""",
+"""	elseif cmd == "post" and BB_FOREVER then
+		BG.Recruit.manualPost = true
+		BG.Recruit.PostNow()
+		BG.Recruit.manualPost = nil
+	elseif cmd == "recruit" then""")
+
 # SelfTest: der Eintrag im Rechtsklick-Menue wird in Forever ueber Menu.ModifyMenu gesetzt (nicht ueber UnitPopupButtons)
 patch("SelfTest.lua",
 """	-- 11. chat menu
