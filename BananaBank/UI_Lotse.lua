@@ -161,6 +161,8 @@ function UI:LotsePrimary()
   elseif step == 2 then
     -- im grossen Fenster waehlen die zwei Knoepfe den Lieferweg; sonst gilt der zuletzt gewaehlte
     if L.step2way then BB:SetDeliverMode(L.step2way) end
+    L.chosen = L.chosen or {}
+    L.chosen[r.id] = true
     BB:FetchFor(r)
   elseif step == 3 then
     if BB:DeliverMode() == "trade" then BB:TradeStep() else BB:SendNextMail() end
@@ -442,7 +444,8 @@ function UI:LotseTick()
       self:RefreshLotse()
     end
     -- automatisch holen: sobald die Bank offen ist (oder alles schon in den Taschen liegt)
-    if BananaBankDB.lotseAuto ~= false and self:LotseStep(r) == 2 and not BB.job and not BB.prep then
+    if BananaBankDB.lotseAuto ~= false and self:LotseStep(r) == 2 and not BB.job and not BB.prep
+        and L.chosen and L.chosen[r.id] then
       local key = r.id .. (BB.bankOpen and "B" or "N")
       if L.tried ~= key and (BB.bankOpen or BB:BagsCover(r)) then
         L.tried = key
@@ -709,7 +712,7 @@ function UI:RefreshLotse()
   if step == 2 then
     showOnly(f, { f.t1, f.t2, f.bar, f.cl1, f.cv1, f.b2, f.chk2 })
     place(f.t1, f, -64)
-    f.t1:SetText(T("LO_FETCH_T"))
+    f.t1:SetText((L.chosen and L.chosen[r.id]) and T("LO_FETCH_T") or T("LO_CHOOSE_T"))
     place(f.t2, f, -80)
     local state = string.format(T("LO_BANKMAIL"), BB.bankOpen and T("YES") or T("NO"), BB.mailOpen and T("YES") or T("NO"))
     if not BB.bankOpen and not BB:BagsCover(r) then state = state .. "\n" .. T("LO_HINT_BANK") end
@@ -739,7 +742,6 @@ function UI:RefreshLotse()
     f.b2t:SetOn(not BB.job)
     f.b2t:Show()
     L.step2way = "mail"
-    placeWay(f)
     f.chk2:ClearAllPoints()
     f.chk2:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -168)
     f.chk2:SetWidth(W - 20)
@@ -981,13 +983,21 @@ function UI:BuildSendOverview()
     row.r:SetJustifyH("RIGHT")
     f.rows[i] = row
   end
-  local go = self:Button(f, 160, 22, "OV_GO", function()
+  local go = self:Button(f, 130, 22, "OV_GO_MAIL", function()
     f:Hide()
-    if BB:DeliverMode() == "trade" then BB:TradeStep()
-    elseif BB.mailOpen then BB:SendNextMail() end
+    BB:SetDeliverMode("mail")
+    if BB.mailOpen then BB:SendNextMail() end
     UI:Refresh()
   end, "primary")
   go:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 26, 22)
+  local goTrade = self:Button(f, 130, 22, "OV_GO_TRADE", function()
+    f:Hide()
+    BB:SetDeliverMode("trade")
+    BB:TradeStep()
+    UI:Refresh()
+  end, "primary")
+  goTrade:SetPoint("LEFT", go, "RIGHT", 8, 0)
+  f.goTrade = goTrade
   f.go = go
   local done = self:Button(f, 120, 22, "OV_CLOSE", function() f:Hide() end)
   done:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -26, 22)
@@ -1027,6 +1037,7 @@ function UI:RefreshSendOverview()
     end
   end
   f.go:SetOn(nReq > 0)
+  if f.goTrade then f.goTrade:SetOn(nReq > 0) end
 end
 
 function UI:OpenSendOverview()
