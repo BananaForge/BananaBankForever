@@ -56,7 +56,7 @@ if not G.C_ChatInfo then
   return
 end
 
-BananaForever = { version = "0.5.0", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.5.1", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 

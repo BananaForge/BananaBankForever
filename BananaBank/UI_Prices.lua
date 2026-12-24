@@ -36,7 +36,12 @@ function UI:BuildPrices(parent)
   P.cod:SetPoint("RIGHT", bar, "RIGHT", -8, 0)
   P.cod:SetWidth(132)
   P.scanBtn = self:Button(bar, 100, 22, "BTN_AH_SCAN", function()
-    if BB.scan then BB:StopAHScan() else BB:StartAHScan() end
+    if BB.scan then BB:StopAHScan()
+    else
+      -- Umschalt+Klick: auch die Items erneut suchen, die der letzte Scan nicht gefunden hat
+      if IsShiftKeyDown() then BB:Print(string.format(BB.T("MSG_AH_RESET"), BB:ResetNoPrice())) end
+      BB:StartAHScan()
+    end
     UI:RefreshPrices()
   end, "primary")
   P.scanBtn:SetPoint("RIGHT", bar, "RIGHT", -146, 0)

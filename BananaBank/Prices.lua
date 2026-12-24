@@ -200,7 +200,9 @@ function BB:PriceTargets()
       local name = self:ItemInfo(id)
       if name and name ~= "" and not string.find(name, "^#%d") then
         -- nie gescannt oder zurueckgesetzt: sofort; gescannt (Preis gefunden oder nicht im AH): erst nach den eingestellten Tagen
-        local scanned = cur and ((cur.src == "ah" and (cur.u or 0) > 0) or cur.src == "none")
+        -- "nicht im AH gefunden" gilt nach /bb ahscan reset (oder Umschalt+Klick auf AH scannen) als nicht gescannt, wenn es aelter ist
+        local noneReset = db.priceNoneResetTs or 0
+        local scanned = cur and ((cur.src == "ah" and (cur.u or 0) > 0) or (cur.src == "none" and (cur.ts or 0) > noneReset))
         -- ein Preis von genau 50 Silber stammt aus der alten Mindestpreis-Regel: neu holen
         if scanned and cur.src == "ah" and cur.u == BB.PRICE_MIN_OLD then scanned = false end
         if scanned and rescanTs and (cur.ts or 0) < rescanTs then
@@ -232,6 +234,18 @@ function BB:PriceTargets()
   for i = 1, getn(fresh) do table.insert(ids, fresh[i]) end
   for i = 1, getn(old) do table.insert(ids, old[i]) end
   return ids
+end
+
+-- Items, die der letzte Scan nicht gefunden hat ("nicht im AH" = Trash), beim naechsten Scan erneut suchen
+-- (z. B. nach einem Scan mit aktivem Filter). Gibt die Zahl der betroffenen Items zurueck.
+function BB:ResetNoPrice()
+  local db = BananaBankDB
+  local n = 0
+  for _, p in pairs(db.prices) do
+    if p.src == "none" then n = n + 1 end
+  end
+  db.priceNoneResetTs = time() - 1
+  return n
 end
 
 function BB:StartAHScan()
@@ -283,6 +297,8 @@ local function armTimeout()
         sc.hits = sc.hits or {}
         table.insert(sc.hits, sc.minPrice)
       end
+      -- Forever: keine Antwort des Auktionshauses ist kein "nicht gefunden": nichts speichern, spaeter erneut versuchen
+      if BB_FOREVER and getn(sc.hits or {}) == 0 then sc.skipNone = true end
       sc.waiting = nil
       BB:FinishTarget()
     end
@@ -428,6 +444,9 @@ function BB:FinishTarget()
     db.prices[id] = { u = price, src = "ah", ts = ts, n = samples, a = floor(sum / take), lo = hits[1] }
     db.priceTs = ts
     s.set = s.set + 1
+  elseif id and s.skipNone then
+    s.skipped = (s.skipped or 0) + 1
+    BBFLog("AH: keine Antwort fuer Item " .. tostring(id) .. ", nichts gespeichert")
   elseif id then
     -- Nichts im AH gefunden. Das merken wir uns mit Datum, damit in der
     -- Liste steht, dass gesucht wurde und nicht, dass nie jemand geschaut hat.
@@ -446,6 +465,7 @@ function BB:NextTarget()
   if not s then return end
   s.idx = s.idx + 1
   s.page = 0
+  s.skipNone = nil
   s.hits = {}
   if self.UI then self.UI:Refresh() end
   if s.idx > getn(s.ids) then

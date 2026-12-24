@@ -427,6 +427,10 @@ SlashCmdList["BANANABANK"] = function(msg)
     BB:Print(BB.T("MSG_UNHIDDEN"))
     BB.UI:Refresh()
   elseif cmd == "ahscan" then
+    -- /bb ahscan reset: nicht gefundene Items ("Trash" ohne Preis) beim Scan erneut suchen
+    if restLower == "reset" or restLower == "none" then
+      BB:Print(string.format(BB.T("MSG_AH_RESET"), BB:ResetNoPrice()))
+    end
     BB:StartAHScan()
   elseif cmd == "prices" or cmd == "preise" then
     BB.UI:Init()
