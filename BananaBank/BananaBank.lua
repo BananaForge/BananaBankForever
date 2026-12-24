@@ -178,7 +178,9 @@ ev:SetScript("OnEvent", function()
     BB:TradeCapture()
 
   elseif event == "UI_INFO_MESSAGE" then
-    if arg1 == ERR_TRADE_COMPLETE and BB.trade then BB:TradeCommit() end
+    -- Forever: arg1 = Meldungstyp, arg2 = Text; 1.12: arg1 = Text
+    local msg = BB_FOREVER and arg2 or arg1
+    if msg == ERR_TRADE_COMPLETE and BB.trade then BB:TradeCommit() end
 
   elseif event == "TRADE_CLOSED" then
     BB:TradeClosed()

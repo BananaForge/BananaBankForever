@@ -23,7 +23,7 @@ if not G.C_ChatInfo then
   return
 end
 
-BananaForever = { version = "0.2.5", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.2.6", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -334,11 +334,14 @@ shim("CursorHasItem", function() return G.GetCursorInfo and G.GetCursorInfo() ==
 -- ---------------------------------------------------------------- Ereignisse fuer die Fehlersuche (Post, blockierte Aktionen)
 do
   local logEvents = { "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "MAIL_SEND_INFO_UPDATE",
-    "UI_ERROR_MESSAGE", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }
+    "UI_ERROR_MESSAGE", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
+    "TRADE_SHOW", "TRADE_CLOSED", "TRADE_ACCEPT_UPDATE", "UI_INFO_MESSAGE" }
   local ef = origCreateFrame("Frame")
   for i = 1, table.getn(logEvents) do pcall(ef.RegisterEvent, ef, logEvents[i]) end
   ef:SetScript("OnEvent", function(self, ev, a1, a2, a3)
-    if ev == "UI_ERROR_MESSAGE" then
+    if ev == "UI_INFO_MESSAGE" then
+      if G.BananaBank and G.BananaBank.trade then flog("EVENT UI_INFO_MESSAGE: " .. tostring(a1) .. " | " .. tostring(a2)) end
+    elseif ev == "UI_ERROR_MESSAGE" then
       -- nur waehrend Post/Lieferung protokollieren, sonst fuellen Zauber-Meldungen ("Spell is not ready") das Protokoll
       local mailOpen = G.MailFrame and G.MailFrame.IsShown and G.MailFrame:IsShown()
       local active = G.BananaBank and G.BananaBank.prep
