@@ -14,7 +14,7 @@ UI.lotseModule = true
 UI.L = { cur = nil, mode = "A", open = false }
 
 local W = 232
-local HEIGHT = { A = 190, B = 54, C = 190 }
+local HEIGHT = { A = 216, B = 54, C = 190 }
 local MODES = { "A", "B", "C" }
 local QROWS = 6
 
@@ -342,7 +342,7 @@ function UI:BuildLotse()
     UI.L.step2way = "mail"
   end, "primary")
   -- Lieferweg: Post oder Handel
-  f.bWay = self:Button(f, 100, 18, "", function()
+  f.bWay = self:Button(f, W - 20, 18, "", function()
     BB:SetDeliverMode(BB:DeliverMode() == "trade" and "mail" or "trade")
   end, "flat")
 
@@ -487,6 +487,15 @@ end
 local function place(fs, f, y, x)
   fs:ClearAllPoints()
   fs:SetPoint("TOPLEFT", f, "TOPLEFT", x or 10, y)
+end
+
+-- Lieferweg-Schalter unten im Fenster (Schritt 2 und 3)
+local function placeWay(f)
+  f.bWay:ClearAllPoints()
+  f.bWay:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -194)
+  f.bWay:SetWidth(W - 20)
+  f.bWay.fs:SetText(BB:DeliverMode() == "trade" and T("LO_WAYSW_TRADE") or T("LO_WAYSW_MAIL"))
+  f.bWay:Show()
 end
 
 local function showOnly(f, list)
@@ -730,6 +739,7 @@ function UI:RefreshLotse()
     f.b2t:SetOn(not BB.job)
     f.b2t:Show()
     L.step2way = "mail"
+    placeWay(f)
     f.chk2:ClearAllPoints()
     f.chk2:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -168)
     f.chk2:SetWidth(W - 20)
@@ -778,13 +788,12 @@ function UI:RefreshLotse()
         setBtnText(f.b2, T("LO_TRADE_OFFER"))
         f.b2:SetOn(true)
       end
-      f.bWay:ClearAllPoints()
-      f.bWay:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -168)
-      setBtnText(f.bWay, T("LO_WAY_TRADE"))
+      placeWay(f)
       self:LotseLive()
       return
     end
     showOnly(f, { f.t1, f.t2, f.cl1, f.cv1, f.cl2, f.cv2, f.b2, f.chk })
+    placeWay(f)
     place(f.t1, f, -64)
     local e = p and p.slots[p.idx]
     if p and e then
