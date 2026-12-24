@@ -58,3 +58,40 @@ Diese Funktionen sind im Forever-Client vorerst ohne Wirkung oder liefern leere 
 Alle Dateien laufen in Lua 5.0 und 5.1 (geprueft mit dem Lua-5.0.3-Compiler). Im 1.12er Client schaltet sich `Compat_Forever.lua` selbst ab.
 Einzige Anpassung: die erste Zeile von `BananaBank.toc` im 1.12er Ordner auf `## Interface: 11200` setzen (oder im Addon-Menue
 "Load out of date AddOns" anhaken). Im Forever-Ordner bleibt `## Interface: 16001`.
+
+## BananaGuild (Forever-Fassung)
+
+Ordner `BananaGuild/` ist die Forever-Fassung des Gildenmanagers BananaGuild (Stand 2.9.1 des 1.12er Repos
+[BananaGuild](https://github.com/BananaForge/BananaGuild)). Sie wird **nicht von Hand gepflegt**, sondern aus dem 1.12er Code erzeugt:
+
+    python3 tools/port_bananaguild.py <Pfad zum BananaGuild-Checkout>        # schreibt BananaGuild/ neu
+    LUAC50=<Pfad zu luac 5.0.3> python3 tools/port_bananaguild.py <Pfad>     # dazu Lua-5.0-Parse-Test
+
+Das Skript ersetzt `CreateFrame/getglobal/string.gfind/GetGuildRosterInfo` durch die `BB`-Wrapper und wendet ein paar gezielte Patches an
+(jeder muss genau einmal passen, sonst bricht es ab). Von Hand gepflegt bleiben nur `BananaGuild/Compat_Forever.lua`
+(dieselbe Datei wie bei BananaBank, die zuerst geladene Kopie gilt) und `BananaGuild/Guild_Forever.lua`.
+
+Was angepasst ist:
+* `.toc` mit `## Interface: 16001`, `Compat_Forever.lua` und `Guild_Forever.lua` zuerst.
+* Gildenliste ueber `BBGuildRosterInfo` (Realm-Zusatz `-Realm` wird abgeschnitten), Absender von Addon-Nachrichten, Fluestern und Kanalnachrichten ebenso.
+* Fehlende Funktionen als Shims, nur wenn sie fehlen: `GuildRoster`, `SendAddonMessage` (Prefix `BGLD`), `GuildInviteByName`/`GuildUninviteByName`,
+  `SendWho`/`GetWhoInfo` (aus `C_FriendList`), `GetNumRaidMembers`, `GetNumAddOns`/`GetAddOnInfo`, Notiz setzen ueber `C_GuildInfo.SetNote`.
+* Keine Blizzard-Funktion wird ersetzt: Einladen wird per `hooksecurefunc` mitgelesen, der Welt-Ping-Filter laeuft ueber
+  `ChatFrame_AddMessageEventFilter`, der Rechtsklick-Eintrag "In Gilde einladen" ueber `Menu.ModifyMenu`.
+* Minimap-Knopf mit den Massen des Forever-Clients.
+* Im Kampf/bei Bossen "geheime" Chat-Werte werden uebersprungen (macht `Compat_Forever.lua` fuer alle Ereignisse).
+
+Nicht in Forever nutzbar: der Reiter "Raids & Teilnehmer" und der Raider Check zaehlen Raids aus dem **BananaLoot**-Verlauf, BananaLoot gibt es nur im 1.12er Client.
+Alles andere (Addons & Analytics, Gildensuche mit "Unser Stand", Scanner, Texte, Mitglieder & Twinks, Aktivitaet, Verlauf, Einstellungen) ist umgesetzt, aber
+noch **nicht im echten Forever-Client getestet** (nur mit einem Forever-Stub: Lua 5.1, `this`/`arg1` gibt es nicht, `string.gfind` wirft einen Fehler,
+`SetBackdrop` nur mit Template, Handler bekommen `(self, event, ...)`).
+
+### Test im Forever-Client
+1. Ordner `BananaGuild/` nach `_classic_beta_/Interface/AddOns/BananaGuild` kopieren (der Ordnername muss `BananaGuild` heissen, wegen der Logo-Pfade).
+2. `/console scriptErrors 1`, einloggen. `/bgd` oeffnet das Fenster.
+3. `/bgfe` zeigt eine Diagnose zum Kopieren: Client-Version, Gilde, Rohwerte der ersten Gildenliste-Zeilen, welche Funktionen es gibt
+   (`GuildPromote`, `GuildRosterSetPublicNote`, `CanGuildPromote` ...), Rechte, registrierte Prefixe, dazu der Fehlerbericht von `/bbfe`.
+4. `/bgd selftest` (Reiter Einstellungen unten rechts) prueft API, Gilde, Kanaele, Texte.
+5. Mit einem zweiten Client (1.12er BananaGuild) pruefen, ob Presence/Aktivitaet/Daten ankommen (`/bgd who`, `/bgd activity`).
+6. Text aus `/bgfe` und `/bbfe` zurueckschicken.
+

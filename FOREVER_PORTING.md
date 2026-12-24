@@ -61,3 +61,14 @@ Arbeite auf einem eigenen Branch/Repo, nie auf dem 1.12-Hauptrepo. Antworte auf 
 2. Lua-5.0-Parse-Test + Stub-Tests (Forever-Stub: C_ChatInfo, Handler mit self/event, kein this/arg1).
 3. Dem Nutzer Testschritte nennen, `/bbfe` auswerten, schrittweise nachziehen (Laden -> Sync -> Fenster -> Funktionen).
 4. Nie auf dem 1.12-Haupt-Repo veroeffentlichen, bevor der Nutzer es freigibt.
+
+## Gilden-Funktionen (aus der Portierung von BananaGuild)
+- `GetGuildRosterInfo` liefert in Forever den Namen mit `-Realm` und 17 Werte (der 17. ist die GUID). Eigener Wrapper `BBGuildRosterInfo` schneidet den Realm ab.
+- Absender von `CHAT_MSG_ADDON`, `CHAT_MSG_WHISPER`, `CHAT_MSG_CHANNEL` koennen ebenfalls `Name-Realm` sein: fuer Vergleiche mit der eigenen Figur und der Gildenliste kuerzen, angeschrieben wird mit dem vollen Namen.
+- Einladen: `GuildInviteByName` fehlt, `C_GuildInfo.Invite(name)` nutzen (Shim). Mitlesen von Einladungen nur per `hooksecurefunc(C_GuildInfo, "Invite", ...)`.
+- Rechtsklick-Menue im Chat: `UnitPopupButtons/UnitPopupMenus` und `UnitPopup_OnClick` nicht anfassen. Neues Menue-System: `Menu.ModifyMenu("MENU_UNIT_PLAYER", function(owner, root, ctx) root:CreateButton(text, fn) end)`, `ctx.name`/`ctx.unit`.
+- /who: `C_FriendList.SendWho(query)`, `SetWhoToUi`, `GetNumWhoResults`, `GetWhoInfo(i)` (Tabelle mit `fullName`, `fullGuildName`, `level`, `raceStr`, `classStr`, `area`).
+- Gruppe: `GetNumRaidMembers`/`GetNumPartyMembers` fehlen (`IsInRaid`, `GetNumGroupMembers`, `GetNumSubgroupMembers`), `GetRaidRosterInfo` gibt es.
+- Addon-Liste: `GetNumAddOns`/`GetAddOnInfo` jetzt unter `C_AddOns`.
+- Welche Gilden-Funktionen (Befoerdern, Degradieren, Entfernen, Notiz, Rechte `CanGuild*`) es in Forever noch gibt, steht in der Ausgabe von `/bgfe` (BananaGuild).
+

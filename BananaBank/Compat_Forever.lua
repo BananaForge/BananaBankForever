@@ -11,6 +11,7 @@ local G = _G or getfenv(0)
 
 -- im 1.12er Client (kein C_ChatInfo): nur die Durchreicher anlegen und fertig
 if not G.C_ChatInfo then
+  if G.BBFLog then return end   -- schon von einem anderen Banana-Addon angelegt (gleiche Datei)
   G.BBCreateFrame = G.CreateFrame
   G.BBGetGlobal = G.getglobal
   G.BBPlaySound = G.PlaySound
@@ -56,7 +57,10 @@ if not G.C_ChatInfo then
   return
 end
 
-BananaForever = { version = "0.6.4", errors = {}, skipped = {}, log = {} }
+-- Mehrere Banana-Addons (BananaBank, BananaGuild) liefern dieselbe Datei mit: die zuerst geladene Kopie gilt, alle anderen tun nichts.
+if rawget(G, "BB_FOREVER") then return end
+
+BananaForever = { version = "0.7.0", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -230,7 +234,7 @@ function G.BBCreateFrame(ftype, name, parent, template, id)
   return patchFrame(f)
 end
 
-local OWN = { "BananaBank", "BananaPresence", "BananaActivity", "BB" }
+local OWN = { "BananaBank", "BananaGuild", "BananaPresence", "BananaActivity", "BB" }
 function G.BBGetGlobal(name)
   -- 1.12: SendMailItemButton1..; Forever: SendMailAttachment1..12
   if type(name) == "string" then
@@ -394,6 +398,7 @@ local function isOurs(msg)
   msg = tostring(msg or "")
   return string.find(msg, "BananaBank", 1, true) or string.find(msg, "BananaForever", 1, true)
          or string.find(msg, "BananaPresence", 1, true) or string.find(msg, "BananaActivity", 1, true)
+         or string.find(msg, "BananaGuild", 1, true)
 end
 if G.seterrorhandler and G.geterrorhandler then
   local prev = G.geterrorhandler()
