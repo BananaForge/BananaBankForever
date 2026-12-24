@@ -368,22 +368,31 @@ function Recruit.PostText()
 	return BG.Fill(line, {})
 end
 
--- Forever: der Beitrag wartet in einem Fenster auf einen Klick (nur ein Klick darf in einen oeffentlichen Kanal senden)
+-- sendet einen Beitrag, zaehlt ihn und laesst Guild_Forever.lua pruefen, ob er im Kanal ankommt
+function Recruit.SendPost(msg, id, inst, how)
+	if BG.SendChat(msg, "CHANNEL", id) then
+		Recruit.lastPost = time()
+		Recruit.posts = Recruit.posts + 1
+		BG.db.stats.posts = BG.db.stats.posts + 1
+		Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
+		if BBPostWatch then BBPostWatch.Start(msg, how) end
+		return true
+	end
+	return false
+end
+
+-- Beitrag, der nicht automatisch gesendet werden darf: wartet auf den naechsten Klick/Tastendruck, sonst im Fenster auf einen Klick
 function Recruit.ClickPost(msg, id, inst)
+	if BG.db.foreverClickPost == "hook" and BBPostOnClick then
+		BBPostOnClick.Queue(msg, id, inst)
+		return true
+	end
 	BG.Popup.Push({
 		type = "recruitpost", key = "recruitpost", defer = false, big = true,
 		title = BG.T("fe_click_title"),
 		body = msg,
 		buttons = {
-			{ text = BG.T("fe_click_post"), tip = msg, fn = function()
-				if BG.SendChat(msg, "CHANNEL", id) then
-					Recruit.lastPost = time()
-					Recruit.posts = Recruit.posts + 1
-					BG.db.stats.posts = BG.db.stats.posts + 1
-					Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
-					if BBPostWatch then BBPostWatch.Start(msg, true) end
-				end
-			end },
+			{ text = BG.T("fe_click_post"), tip = msg, fn = function() Recruit.SendPost(msg, id, inst, true) end },
 			{ text = BG.T("fe_click_later"), fn = function() end },
 		},
 	})
@@ -399,15 +408,16 @@ function Recruit.PostNow()
 	end
 	local msg = Recruit.PostText()
 	if not msg then Recruit.lastChannelText = BG.T("rec_nomsg") return false end
-	if BB_FOREVER and BG.db.foreverClickPost and not Recruit.manualPost then
-		return Recruit.ClickPost(msg, id, inst)
+	if BB_FOREVER then
+		if Recruit.manualPost then return Recruit.SendPost(msg, id, inst, true) end
+		if BG.db.foreverClickPost then return Recruit.ClickPost(msg, id, inst) end
+		return Recruit.SendPost(msg, id, inst, nil)
 	end
 	if BG.SendChat(msg, "CHANNEL", id) then
 		Recruit.lastPost = time()
 		Recruit.posts = Recruit.posts + 1
 		BG.db.stats.posts = BG.db.stats.posts + 1
 		Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
-		if BB_FOREVER and BBPostWatch then BBPostWatch.Start(msg, Recruit.manualPost) end
 		return true
 	end
 	return false

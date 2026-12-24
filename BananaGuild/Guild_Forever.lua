@@ -135,30 +135,95 @@ wf:SetScript("OnEvent", function(self, ev, a1, a2)
     flog("EVENT " .. ev .. ": " .. tostring(a1) .. " | " .. tostring(a2))
   end
 end)
-local acc = 0
 wf:SetScript("OnUpdate", function(self, elapsed)
   local p = watch.pending
   if not p then return end
   if GetTime() - p.t < 5 then return end
   watch.pending = nil
   local BG = G.BananaGuild
-  if p.manual then
+  local R = BG and BG.Recruit
+  if p.manual == "hook" then
+    -- auch das Mitsenden beim naechsten Klick/Tastendruck kam nicht durch: nur noch Fenster mit Knopf
+    watch.last = "Beitrag beim naechsten Klick nicht angekommen: ab jetzt Fenster mit Knopf"
+    flog(watch.last)
+    if BG and BG.db then
+      BG.db.foreverClickPost = "popup"
+      if BG.Print then BG.Print(BG.T("fe_hook_failed")) end
+      if R and R.ClickPost then
+        local id, n, inst = R.PickChannel()
+        if id then R.ClickPost(p.msg, id, inst) end
+      end
+    end
+  elseif p.manual then
     watch.last = "Beitrag per KLICK nicht im Kanal angekommen: Kanal beigetreten? Text zu lang?"
     flog(watch.last)
     if BG and BG.Print then BG.Print(BG.T("fe_post_missing")) end
   else
-    watch.last = "automatischer Beitrag nicht angekommen: ab jetzt Klick-Modus"
+    -- automatischer Beitrag blockiert: ab jetzt beim naechsten Klick/Tastendruck mitsenden
+    watch.last = "automatischer Beitrag nicht angekommen: ab jetzt Mitsenden beim naechsten Klick"
     flog(watch.last)
     if BG and BG.db then
-      BG.db.foreverClickPost = true
+      BG.db.foreverClickPost = "hook"
       if BG.Print then BG.Print(BG.T("fe_post_blocked")) end
-      if BG.Recruit and BG.Recruit.ClickPost then
-        local id, n, inst = BG.Recruit.PickChannel()
-        if id then BG.Recruit.ClickPost(p.msg, id, inst) end
+      if R and R.ClickPost then
+        local id, n, inst = R.PickChannel()
+        if id then R.ClickPost(p.msg, id, inst) end
       end
     end
   end
 end)
+
+-- ---------------------------------------------------------------- Beitrag beim naechsten Klick / Tastendruck mitsenden
+-- Der Client sperrt Beitraege in oeffentliche Kanaele nur fuer Zeitgeber. Was in der Verarbeitung eines Klicks oder Tastendrucks
+-- laeuft, zaehlt als Eingabe des Spielers. Darum wartet der faellige Beitrag und geht beim naechsten Klick in die Spielwelt, bei
+-- einer Bewegungs-, Sprung- oder Fertigkeitstaste raus (Mitlesen per hooksecurefunc, es wird nichts ersetzt). Der Server-Betreiber
+-- (OctoWoW) hat das ausdruecklich erlaubt. Kommt der Beitrag trotzdem nicht an, faellt BananaGuild auf das Fenster mit dem Knopf zurueck.
+local hook = { want = nil, queuedAt = 0, installed = false, fired = 0 }
+G.BBPostOnClick = hook
+
+function hook.Queue(msg, id, inst)
+  hook.want = { msg = msg, id = id, inst = inst }
+  hook.queuedAt = GetTime()
+  flog("Beitrag wartet auf den naechsten Klick/Tastendruck: " .. string.sub(msg, 1, 50))
+end
+
+local function fire()
+  local w = hook.want
+  if not w then return end
+  local BG = G.BananaGuild
+  if not BG or not BG.db or BG.db.foreverClickPost ~= "hook" then hook.want = nil return end
+  -- nicht im Kampf, wenn die Einstellung "Im Kampf nicht posten" gilt (der Beitrag bleibt dann liegen)
+  if BG.db.recruit and BG.db.recruit.skipCombat and G.UnitAffectingCombat and G.UnitAffectingCombat("player") then return end
+  -- zu alt (kein Klick seit mehr als 15 Minuten): verwerfen, der naechste Beitrag kommt mit dem naechsten Intervall
+  if GetTime() - hook.queuedAt > 900 then hook.want = nil return end
+  hook.want = nil
+  hook.fired = hook.fired + 1
+  if BG.Recruit and BG.Recruit.SendPost then BG.Recruit.SendPost(w.msg, w.id, w.inst, "hook") end
+end
+
+function hook.Install()
+  if hook.installed or not G.hooksecurefunc then return end
+  hook.installed = true
+  local names = { "MoveForwardStart", "MoveBackwardStart", "StrafeLeftStart", "StrafeRightStart", "TurnLeftStart", "TurnRightStart",
+    "JumpOrAscendStart", "CameraOrSelectOrMoveStart", "TurnOrActionStart", "UseAction", "ToggleAutoRun" }
+  local ok = {}
+  for i = 1, table.getn(names) do
+    local n = names[i]
+    if type(G[n]) == "function" and pcall(G.hooksecurefunc, n, fire) then ok[table.getn(ok) + 1] = n end
+  end
+  if G.WorldFrame and G.WorldFrame.HookScript then
+    if pcall(G.WorldFrame.HookScript, G.WorldFrame, "OnMouseDown", fire) then ok[table.getn(ok) + 1] = "WorldFrame:OnMouseDown" end
+  end
+  hook.names = ok
+  flog("Klick-Mitsenden eingehaengt in: " .. table.concat(ok, ", "))
+end
+
+-- erst einhaengen, wenn BananaGuild geladen ist
+do
+  local hf = G.BBCreateFrame("Frame", "BananaGuildForeverHookFrame")
+  pcall(hf.RegisterEvent, hf, "PLAYER_LOGIN")
+  hf:SetScript("OnEvent", function() hook.Install() end)
+end
 
 -- ---------------------------------------------------------------- Diagnose: /bgfe
 local win, edit
@@ -256,7 +321,8 @@ local function report()
   end
   add("")
   add("-- Gildensuche (Kanal-Beitraege) --")
-  add("Klick-Modus (automatische Beitraege gesperrt): " .. tostring(G.BananaGuild and G.BananaGuild.db and G.BananaGuild.db.foreverClickPost))
+  add("Modus (nil = automatisch, hook = beim naechsten Klick/Taste, popup = Fenster): " .. tostring(G.BananaGuild and G.BananaGuild.db and G.BananaGuild.db.foreverClickPost))
+  add("eingehaengt in: " .. tostring(G.BBPostOnClick and G.BBPostOnClick.names and table.concat(G.BBPostOnClick.names, ", ")) .. "   mitgesendet: " .. tostring(G.BBPostOnClick and G.BBPostOnClick.fired) .. "   wartet: " .. tostring(G.BBPostOnClick and G.BBPostOnClick.want ~= nil))
   add("letzte Pruefung: " .. tostring(watch.last))
   add("")
   add("-- Addon-Nachrichten --")
@@ -273,7 +339,7 @@ G.SlashCmdList["BGFE"] = function(msg)
   if msg == "auto" then
     -- automatische Beitraege wieder versuchen (Klick-Modus aus)
     if G.BananaGuild and G.BananaGuild.db then G.BananaGuild.db.foreverClickPost = nil end
-    DEFAULT_CHAT_FRAME:AddMessage("BananaGuild: Klick-Modus aus, der naechste Beitrag wird wieder automatisch gesendet und geprueft")
+    DEFAULT_CHAT_FRAME:AddMessage("BananaGuild: Modus zurueckgesetzt, der naechste Beitrag wird wieder automatisch gesendet und geprueft")
     return
   end
   showText(report())

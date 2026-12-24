@@ -114,26 +114,36 @@ patch("Recruit.lua",
 
 
 
-# Recruit: in Forever kommen Kanal-Beitraege nur durch, wenn sie von einem Klick ausgeloest werden (Guild_Forever.lua prueft das)
+# Recruit: in Forever kommen Kanal-Beitraege nur durch, wenn ein Klick/Tastendruck sie ausloest (Guild_Forever.lua prueft das und
+# sendet den Beitrag beim naechsten Klick/Tastendruck mit; Rueckfall: Fenster mit Knopf). how: true = Klick, "hook" = mitgesendet, nil = automatisch
 patch("Recruit.lua",
 """function Recruit.PostNow()
 	local id, n, inst = Recruit.PickChannel()""",
-"""-- Forever: der Beitrag wartet in einem Fenster auf einen Klick (nur ein Klick darf in einen oeffentlichen Kanal senden)
+"""-- sendet einen Beitrag, zaehlt ihn und laesst Guild_Forever.lua pruefen, ob er im Kanal ankommt
+function Recruit.SendPost(msg, id, inst, how)
+	if BG.SendChat(msg, "CHANNEL", id) then
+		Recruit.lastPost = time()
+		Recruit.posts = Recruit.posts + 1
+		BG.db.stats.posts = BG.db.stats.posts + 1
+		Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
+		if BBPostWatch then BBPostWatch.Start(msg, how) end
+		return true
+	end
+	return false
+end
+
+-- Beitrag, der nicht automatisch gesendet werden darf: wartet auf den naechsten Klick/Tastendruck, sonst im Fenster auf einen Klick
 function Recruit.ClickPost(msg, id, inst)
+	if BG.db.foreverClickPost == "hook" and BBPostOnClick then
+		BBPostOnClick.Queue(msg, id, inst)
+		return true
+	end
 	BG.Popup.Push({
 		type = "recruitpost", key = "recruitpost", defer = false, big = true,
 		title = BG.T("fe_click_title"),
 		body = msg,
 		buttons = {
-			{ text = BG.T("fe_click_post"), tip = msg, fn = function()
-				if BG.SendChat(msg, "CHANNEL", id) then
-					Recruit.lastPost = time()
-					Recruit.posts = Recruit.posts + 1
-					BG.db.stats.posts = BG.db.stats.posts + 1
-					Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
-					if BBPostWatch then BBPostWatch.Start(msg, true) end
-				end
-			end },
+			{ text = BG.T("fe_click_post"), tip = msg, fn = function() Recruit.SendPost(msg, id, inst, true) end },
 			{ text = BG.T("fe_click_later"), fn = function() end },
 		},
 	})
@@ -152,20 +162,20 @@ patch("Recruit.lua",
 	end
 	return false
 end""",
-"""	if BB_FOREVER and BG.db.foreverClickPost and not Recruit.manualPost then
-		return Recruit.ClickPost(msg, id, inst)
+"""	if BB_FOREVER then
+		if Recruit.manualPost then return Recruit.SendPost(msg, id, inst, true) end
+		if BG.db.foreverClickPost then return Recruit.ClickPost(msg, id, inst) end
+		return Recruit.SendPost(msg, id, inst, nil)
 	end
 	if BG.SendChat(msg, "CHANNEL", id) then
 		Recruit.lastPost = time()
 		Recruit.posts = Recruit.posts + 1
 		BG.db.stats.posts = BG.db.stats.posts + 1
 		Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
-		if BB_FOREVER and BBPostWatch then BBPostWatch.Start(msg, Recruit.manualPost) end
 		return true
 	end
 	return false
 end""")
-
 
 # UI: der Knopf "Jetzt einmal posten" ist ein Klick: darf direkt in den Kanal senden
 patch("UI.lua",
@@ -269,8 +279,10 @@ de.fe_click_post = "Jetzt posten"
 en.fe_click_post = "Post now"
 de.fe_click_later = "Später"
 en.fe_click_later = "Later"
-de.fe_post_blocked = "Der Client hat den automatischen Beitrag nicht in den Kanal gelassen (nur ein Klick darf das). Ab jetzt erscheint zu jedem Beitrag ein Fenster, ein Klick auf \\"Jetzt posten\\" sendet ihn. /bgfe auto probiert das automatische Senden wieder."
-en.fe_post_blocked = "The client did not let the automatic post into the channel (only a click may). From now on a window appears for every post, a click on \\"Post now\\" sends it. /bgfe auto tries automatic posting again."
+de.fe_post_blocked = "Der Client hat den automatischen Beitrag nicht in den Kanal gelassen (nur eine Eingabe von dir darf das). Ab jetzt wartet jeder Beitrag und wird beim naechsten Klick in die Spielwelt oder bei der naechsten Bewegungs-/Fertigkeitstaste mitgesendet. /bgfe auto probiert das automatische Senden wieder."
+en.fe_post_blocked = "The client did not let the automatic post into the channel (only an input of yours may). From now on every post waits and is sent with your next click into the game world or your next movement / ability key. /bgfe auto tries automatic posting again."
+de.fe_hook_failed = "Auch das Mitsenden beim naechsten Klick hat den Beitrag nicht in den Kanal gebracht. Ab jetzt erscheint zu jedem Beitrag ein Fenster, ein Klick auf \\"Jetzt posten\\" sendet ihn. /bgfe auto probiert alles wieder von vorn."
+en.fe_hook_failed = "Sending with your next click did not get the post into the channel either. From now on a window appears for every post, a click on \\"Post now\\" sends it. /bgfe auto starts again from the beginning."
 de.fe_post_missing = "Der Beitrag ist auch per Klick nicht im Kanal angekommen. Bist du im Kanal? /bgfe zeigt das Protokoll."
 en.fe_post_missing = "The post did not reach the channel even with a click. Are you in the channel? /bgfe shows the log."
 """,

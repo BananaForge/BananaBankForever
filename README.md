@@ -79,13 +79,15 @@ Was angepasst ist:
 * Keine Blizzard-Funktion wird ersetzt: Einladen wird per `hooksecurefunc` mitgelesen, der Welt-Ping-Filter laeuft ueber
   `ChatFrame_AddMessageEventFilter`, der Rechtsklick-Eintrag "In Gilde einladen" ueber `Menu.ModifyMenu`.
 * Minimap-Knopf mit den Massen des Forever-Clients.
-* **Gildensuche (Beitraege in /4, /5 ...):** Verdacht (aus einem Test): der Forever-Client laesst Beitraege in oeffentliche Kanaele nur durch, wenn ein Klick sie ausloest,
-  ein Zeitgeber kann sie senden, die Nachricht kommt aber nie an. `Guild_Forever.lua` prueft darum nach jedem Beitrag, ob er im Kanal erscheint
-  (Echo als `CHAT_MSG_CHANNEL`). Kommt ein automatischer Beitrag nicht an, schaltet BananaGuild in den **Klick-Modus** (`db.foreverClickPost`): statt zu senden
-  erscheint ein Fenster mit dem Text, ein Klick auf "Jetzt posten" sendet ihn. Der Knopf "Jetzt einmal posten" sendet direkt (ist ein Klick).
-  `/bgfe` zeigt das Ergebnis der letzten Pruefung, `/bgfe auto` probiert das automatische Senden wieder.
-  **Bestaetigt im echten Client (Test 24.12.):** `ADDON_ACTION_BLOCKED: BananaGuild` beim automatischen Senden, per Klick kommt der Beitrag an.
-  `/bgd post` sendet sofort einen Beitrag (als Makro oder auf eine Taste legbar, das ist ebenfalls ein Klick).
+* **Gildensuche (Beitraege in /4, /5 ...):** Bestaetigt im echten Client: ein Beitrag, den der Zeitgeber sendet, wird blockiert
+  (`ADDON_ACTION_BLOCKED: BananaGuild`), ein Klick darf senden. `Guild_Forever.lua` prueft nach jedem Beitrag, ob er im Kanal erscheint (Echo als `CHAT_MSG_CHANNEL`)
+  und arbeitet in drei Stufen (`db.foreverClickPost`):
+  1. *nil*: automatisch senden und pruefen.
+  2. `"hook"`: blockiert, dann wartet der Beitrag und geht **beim naechsten Klick in die Spielwelt oder bei der naechsten Bewegungs-/Sprung-/Fertigkeitstaste** mit raus
+     (Mitlesen per `hooksecurefunc` auf `MoveForwardStart`, `UseAction`, `CameraOrSelectOrMoveStart` ... und `WorldFrame:OnMouseDown`; nichts wird ersetzt).
+     Mit "Im Kampf nicht posten" bleibt er im Kampf liegen. OctoWoW hat dieses Vorgehen erlaubt.
+  3. `"popup"`: kommt auch das nicht an, erscheint zu jedem Beitrag ein Fenster, ein Klick auf "Jetzt posten" sendet ihn.
+  "Jetzt einmal posten" und `/bgd post` senden direkt (sind Klicks). `/bgfe` zeigt Modus, Haken, Zahl der mitgesendeten Beitraege und die letzte Pruefung, `/bgfe auto` beginnt wieder bei Stufe 1.
 * Im Kampf/bei Bossen "geheime" Chat-Werte werden uebersprungen (macht `Compat_Forever.lua` fuer alle Ereignisse).
 
 Nicht in Forever nutzbar: der Reiter "Raids & Teilnehmer" und der Raider Check zaehlen Raids aus dem **BananaLoot**-Verlauf, BananaLoot gibt es nur im 1.12er Client.
