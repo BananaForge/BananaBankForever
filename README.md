@@ -61,7 +61,7 @@ Einzige Anpassung: die erste Zeile von `BananaBank.toc` im 1.12er Ordner auf `##
 
 ## BananaGuild (Forever-Fassung)
 
-Ordner `BananaGuild/` ist die Forever-Fassung des Gildenmanagers BananaGuild (Stand 2.9.1 des 1.12er Repos
+Ordner `BananaGuild/` ist die Forever-Fassung des Gildenmanagers BananaGuild (Stand 2.9.2 des 1.12er Repos
 [BananaGuild](https://github.com/BananaForge/BananaGuild)). Sie wird **nicht von Hand gepflegt**, sondern aus dem 1.12er Code erzeugt:
 
     python3 tools/port_bananaguild.py <Pfad zum BananaGuild-Checkout>        # schreibt BananaGuild/ neu

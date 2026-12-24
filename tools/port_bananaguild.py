@@ -112,6 +112,16 @@ patch("Recruit.lua",
 """	if BG.Roster.IsMember(BB_FOREVER and BG.NormName(author) or author) then return end
 	local p = db.prospects[author]""")
 
+
+# SelfTest: der Eintrag im Rechtsklick-Menue wird in Forever ueber Menu.ModifyMenu gesetzt (nicht ueber UnitPopupButtons)
+patch("SelfTest.lua",
+"""	-- 11. chat menu
+	if UnitPopupButtons and UnitPopupButtons["BG_GUILD_INVITE"] then""",
+"""	-- 11. chat menu
+	if BB_FOREVER then
+		if BG.hookedForeverMenu then Add("OK", BG.T("st_menu"), "Menu.ModifyMenu") else Add("WARN", BG.T("st_menu"), BG.T("st_menu_bad")) end
+	elseif UnitPopupButtons and UnitPopupButtons["BG_GUILD_INVITE"] then""")
+
 # UI: Minimap-Knopf mit den Massen des Forever-Clients (wie in BananaBank)
 patch("UI.lua",
 """	mm:ClearAllPoints()

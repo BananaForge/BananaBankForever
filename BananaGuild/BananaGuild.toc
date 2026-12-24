@@ -4,7 +4,7 @@
 ## Notes: Dashboard for guild leaders & recruiting - version for the OctoWoW Forever client. Needs the 1.12 files of the same folder only in the 1.12 client (set Interface: 11200 there).
 ## Notes-deDE: Dashboard fuer Gildenleitung & Recruiting - Fassung fuer den OctoWoW-Forever-Client. Im 1.12er Client dieselbe Ordner-Kopie mit Interface 11200 nutzbar.
 ## Author: BananaForge
-## Version: 2.9.1
+## Version: 2.9.2
 ## SavedVariables: BananaGuildDB
 ## X-Website: https://github.com/bananaforge/bananabankforever
 
