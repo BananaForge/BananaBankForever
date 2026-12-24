@@ -323,6 +323,10 @@ local function foreverBrowse(self, s, id)
   local ok, err = pcall(A.SendBrowseQuery, { searchString = name, sorts = BROWSE_SORTS, minLevel = 1, maxLevel = 60,
     filters = { 6, 7, 8, 9, 10, 11, 12 } })
   BBFLog("AH Namenssuche '" .. tostring(name) .. "' -> " .. tostring(ok) .. " " .. tostring(err))
+  if not s.loggedQuery then
+    s.loggedQuery = true
+    BBFLog("AH Abfrage-Aufbau: Stufe 1-60, Filter 6-12, Sortierung Preis/Name, itemClassFilters nicht gesetzt")
+  end
   if not ok then
     s.waiting = nil
     return self:FinishTarget()
@@ -445,6 +449,15 @@ function BB:OnAHResult(ev, a1)
   self:FinishTarget()
 end
 
+-- "nicht im AH" fuer ein Item speichern (mit Datum, damit die Liste zeigt, dass gesucht wurde)
+local function writeNone(id)
+  local db = BananaBankDB
+  local ts = time()
+  if db.priceTs and ts <= db.priceTs then ts = db.priceTs + 1 end
+  db.prices[id] = { u = 0, src = "none", ts = ts, n = 0 }
+  db.priceTs = ts
+end
+
 -- Auswertung eines Items abschliessen und zum naechsten gehen
 function BB:FinishTarget()
   local s = self.scan
@@ -464,9 +477,27 @@ function BB:FinishTarget()
     db.prices[id] = { u = price, src = "ah", ts = ts, n = samples, a = floor(sum / take), lo = hits[1] }
     db.priceTs = ts
     s.set = s.set + 1
+    -- Forever: erst wenn das Auktionshaus wirklich Treffer liefert, gelten die vorher "nicht gefundenen" als nicht im AH
+    s.emptyStreak = 0
+    if s.pendingNone then
+      for i = 1, getn(s.pendingNone) do writeNone(s.pendingNone[i]) end
+      s.pendingNone = nil
+    end
   elseif id and s.skipNone then
     s.skipped = (s.skipped or 0) + 1
     BBFLog("AH: keine Antwort fuer Item " .. tostring(id) .. ", nichts gespeichert")
+  elseif id and BB_FOREVER then
+    -- Forever: "nicht gefunden" erst speichern, wenn spaeter ein Treffer beweist, dass das Auktionshaus antwortet
+    s.pendingNone = s.pendingNone or {}
+    table.insert(s.pendingNone, id)
+    s.none = s.none + 1
+    s.emptyStreak = (s.emptyStreak or 0) + 1
+    if s.emptyStreak >= 10 and s.set == 0 then
+      BBFLog("AH-Scan abgebrochen: " .. s.emptyStreak .. " Suchen hintereinander ohne Treffer")
+      self:Print("|cffff4040" .. self.T("MSG_AH_EMPTY") .. "|r")
+      s.pendingNone = nil
+      return self:StopAHScan(true)
+    end
   elseif id then
     -- Nichts im AH gefunden. Das merken wir uns mit Datum, damit in der
     -- Liste steht, dass gesucht wurde und nicht, dass nie jemand geschaut hat.
@@ -491,7 +522,7 @@ function BB:NextTarget()
   if s.idx > getn(s.ids) then
     self:FinishAHScan()
   else
-    self:After(0.3, function() BB:AHQuery() end, "ahq")
+    self:After(BB_FOREVER and 0.8 or 0.3, function() BB:AHQuery() end, "ahq")
   end
 end
 
@@ -531,6 +562,15 @@ function BB:FinishAHScan()
   local s = self.scan
   self.scan = nil
   if not s then return end
+  if s.pendingNone then
+    if s.set > 0 then
+      for i = 1, getn(s.pendingNone) do writeNone(s.pendingNone[i]) end
+    else
+      BBFLog("AH-Scan: keine Treffer, " .. getn(s.pendingNone) .. " 'nicht gefunden' verworfen")
+      self:Print("|cffff4040" .. self.T("MSG_AH_EMPTY") .. "|r")
+    end
+    s.pendingNone = nil
+  end
   local db = BananaBankDB
   local ts = db.priceTs or time()
   db.priceScan = { ts = ts, seen = s.seen, set = s.set, items = getn(s.ids) }
