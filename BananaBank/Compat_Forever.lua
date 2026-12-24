@@ -19,11 +19,44 @@ if not G.C_ChatInfo then
   G.BBFauxScroll = function(h, fn) return G.FauxScrollFrame_OnVerticalScroll(h, fn) end
   G.BBClickMail = function(i) if i then return G.ClickSendMailItemButton(i) end return G.ClickSendMailItemButton() end
   G.BBMailTab = function(i) if G.MailFrameTab_OnClick then return G.MailFrameTab_OnClick(i) end end
-  G.BBFLog = function() end
+  -- Protokoll und /bbfe auch im 1.12er Client (gleiche Fehlersuche wie in Forever)
+  local logt = {}
+  G.BBFLog = function(s)
+    local n = table.getn(logt) + 1
+    logt[n] = date("%H:%M:%S") .. " " .. tostring(s)
+    if n > 300 then table.remove(logt, 1) end
+  end
+  local win, edit
+  G.SLASH_BBFE1 = "/bbfe"
+  G.SlashCmdList["BBFE"] = function(msg)
+    if msg == "clear" then logt = {} return end
+    if not win then
+      win = CreateFrame("Frame", "BananaBankLogWin", UIParent)
+      win:SetWidth(620) win:SetHeight(440)
+      win:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+      win:SetFrameStrata("DIALOG") win:EnableMouse(true)
+      win:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 32, insets = { left = 11, right = 12, top = 12, bottom = 11 } })
+      local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
+      close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -4, -4)
+      local sc = CreateFrame("ScrollFrame", "BananaBankLogScroll", win, "UIPanelScrollFrameTemplate")
+      sc:SetPoint("TOPLEFT", win, "TOPLEFT", 18, -30)
+      sc:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -34, 18)
+      edit = CreateFrame("EditBox", "BananaBankLogEdit", sc)
+      edit:SetMultiLine(true) edit:SetAutoFocus(false)
+      edit:SetFontObject(ChatFontNormal)
+      edit:SetWidth(560) edit:SetHeight(400)
+      sc:SetScrollChild(edit)
+      edit:SetScript("OnEscapePressed", function() win:Hide() end)
+    end
+    local text = "== BananaBank Protokoll (1.12er Client) ==\n" .. table.concat(logt, "\n")
+    edit:SetText(text)
+    win:Show()
+  end
   return
 end
 
-BananaForever = { version = "0.2.7", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.2.8", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 

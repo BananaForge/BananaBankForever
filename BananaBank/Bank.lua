@@ -1884,10 +1884,14 @@ end
 -- ------------------------------------------------------------
 function BB:TradeShow()
   if not self:IsBank() then
+    BBFLog("TradeShow: dieser Char ist keine Bank (IsBank=false), kein Mitschnitt")
     self.trade = nil
     return
   end
-  self.trade = { p = UnitName("NPC") or UnitName("target") or "?", tin = {}, tout = {}, min = 0, mout = 0 }
+  local npcName = UnitName("NPC")
+  local targetName = UnitName("target")
+  self.trade = { p = npcName or targetName or "?", tin = {}, tout = {}, min = 0, mout = 0 }
+  BBFLog("TradeShow: Partner=" .. tostring(self.trade.p) .. "  NPC=" .. tostring(npcName) .. "  target=" .. tostring(targetName))
 end
 
 function BB:TradeCapture()
@@ -1903,6 +1907,7 @@ function BB:TradeCapture()
   end
   tr.min = GetTargetTradeMoney() or 0
   tr.mout = GetPlayerTradeMoney() or 0
+  BBFLog("TradeCapture: Partner=" .. tostring(tr.p) .. " erhalten=" .. getn(tr.tin) .. " gegeben=" .. getn(tr.tout) .. " Gold rein=" .. tostring(tr.min) .. " raus=" .. tostring(tr.mout))
 end
 
 -- Per Handel uebergebene Ware auf eine bestaetigte Anfrage dieser Person anrechnen.
@@ -1925,6 +1930,7 @@ end
 function BB:TradeCommit()
   local tr = self.trade
   self.trade = nil
+  BBFLog("TradeCommit: trade=" .. tostring(tr ~= nil) .. (tr and (" Partner=" .. tostring(tr.p) .. " erhalten=" .. getn(tr.tin) .. " gegeben=" .. getn(tr.tout) .. " Gold " .. tostring(tr.min) .. "/" .. tostring(tr.mout) .. " Partner ist Bank=" .. tostring(BananaBankDB.banks[tr.p] or self:MayBeBank(tr.p)) .. " Rang=" .. tostring(self:RankOf(tr.p))) or ""))
   if not tr then return end
   -- Handel mit einem anderen Bank-Char ist keine Spende
   if BananaBankDB.banks[tr.p] or self:MayBeBank(tr.p) then return end

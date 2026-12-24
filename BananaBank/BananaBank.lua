@@ -180,7 +180,10 @@ ev:SetScript("OnEvent", function()
   elseif event == "UI_INFO_MESSAGE" then
     -- Forever: arg1 = Meldungstyp, arg2 = Text; 1.12: arg1 = Text
     local msg = BB_FOREVER and arg2 or arg1
-    if msg == ERR_TRADE_COMPLETE and BB.trade then BB:TradeCommit() end
+    if msg == ERR_TRADE_COMPLETE then
+      BBFLog("Handel abgeschlossen erkannt, BB.trade=" .. tostring(BB.trade ~= nil))
+      if BB.trade then BB:TradeCommit() end
+    end
 
   elseif event == "TRADE_CLOSED" then
     BB:TradeClosed()
@@ -312,6 +315,17 @@ SlashCmdList["BANANABANK"] = function(msg)
     local amount = tonumber(num)
     if amount and BB.Count(r.items) ~= 1 then BB:Print(BB.T("MSG_SENT_ONE_ITEM")) return end
     BB:MarkSent(r, amount)
+  elseif cmd == "reject" or cmd == "ablehnen" then
+    -- /bb reject <Code>|all : Anfrage(n) auf "abgelehnt" setzen (nur Bank-Chars; die Anfragende erhaelt die Standard-Mitteilung)
+    if not BB:IsBank() then BB:Print(BB.T("ERR_NOT_BANK")) return end
+    local n = 0
+    for code, r in pairs(BananaBankDB.reqs) do
+      if (restLower == "all" or string.lower(code) == restLower) then
+        local st = BB:ReqState(r)
+        if st == "open" or st == "confirmed" or st == "expired" then BB:RejectRequest(r) n = n + 1 end
+      end
+    end
+    BB:Print("reject: " .. n .. " Anfrage(n) abgelehnt")
   elseif cmd == "mailconfirm" then
     -- Forever: Abfrage "Really send X these items?" beim Versand durch das Addon automatisch bestaetigen
     if restLower == "off" then BananaBankDB.mailConfirm = false elseif restLower == "on" then BananaBankDB.mailConfirm = nil end
