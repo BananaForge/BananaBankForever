@@ -239,10 +239,6 @@ function BB:StartAHScan()
     self:Print(self.T("ERR_NOT_BANK"))
     return
   end
-  if BB_FOREVER then
-    self:Print(self.T("MSG_AH_FOREVER"))
-    return
-  end
   if not self:AHOpen() then
     self:Print(self.T("ERR_NO_AH"))
     return
@@ -277,12 +273,54 @@ function BB:ScanItemName()
   return (self:ItemInfo(id))
 end
 
+-- Zeitueberschreitung je Abfrage. Forever: hat die Angebotssuche nicht geantwortet, gilt der niedrigste Preis der Namenssuche.
+local function armTimeout()
+  BB:Cancel("ahtimeout")
+  BB:After(10, function()
+    local sc = BB.scan
+    if sc and sc.waiting then
+      if BB_FOREVER and sc.phase == "search" and sc.minPrice and getn(sc.hits or {}) == 0 then
+        sc.hits = sc.hits or {}
+        table.insert(sc.hits, sc.minPrice)
+      end
+      sc.waiting = nil
+      BB:FinishTarget()
+    end
+  end, "ahtimeout")
+end
+
+-- Forever (C_AuctionHouse): wie das Blizzard-Fenster erst per Name suchen, dann die Angebote des Items abfragen.
+local BROWSE_SORTS = { { sortOrder = 0, reverseSort = false }, { sortOrder = 1, reverseSort = false } }
+local SEARCH_SORTS = { { sortOrder = 4, reverseSort = false }, { sortOrder = 3, reverseSort = false } }
+local function foreverBrowse(self, s, id)
+  local A = C_AuctionHouse
+  if not A or not A.IsThrottledMessageSystemReady() then
+    self:After(0.4, function() BB:AHQuery() end, "ahq")
+    return
+  end
+  local name = self:ItemInfo(id)
+  s.waiting = id
+  s.phase = "browse"
+  s.hits = {}
+  s.more = 0
+  s.minPrice = nil
+  local ok, err = pcall(A.SendBrowseQuery, { searchString = name, sorts = BROWSE_SORTS, minLevel = 1, maxLevel = 60,
+    filters = { 6, 7, 8, 9, 10, 11, 12 } })
+  BBFLog("AH Namenssuche '" .. tostring(name) .. "' -> " .. tostring(ok) .. " " .. tostring(err))
+  if not ok then
+    s.waiting = nil
+    return self:FinishTarget()
+  end
+  armTimeout()
+end
+
 function BB:AHQuery()
   local s = self.scan
   if not s then return end
   if not self:AHOpen() then return self:StopAHScan() end
   local id = s.ids[s.idx]
   if not id then return self:FinishAHScan() end
+  if BB_FOREVER then return foreverBrowse(self, s, id) end
   if CanSendAuctionQuery and not CanSendAuctionQuery() then
     self:After(0.4, function() BB:AHQuery() end, "ahq")
     return
@@ -294,12 +332,81 @@ function BB:AHQuery()
   -- Die Namenssuche ist eine Teilstring-Suche. Gefiltert wird ueber die Item-ID,
   -- und bei vielen Treffern blaettern wir ein paar Seiten weiter.
   QueryAuctionItems(name, nil, nil, nil, nil, nil, s.page, nil, nil)
-  self:After(10, function()
-    if BB.scan and BB.scan.waiting then
-      BB.scan.waiting = nil
-      BB:FinishTarget()
+  armTimeout()
+end
+
+-- Forever: Antworten des Auktionshauses (Namenssuche, dann Angebote des Items)
+function BB:OnAHResult(ev, a1)
+  local s = self.scan
+  if not s or not s.waiting then return end
+  local A = C_AuctionHouse
+  local id = s.waiting
+  if ev == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or ev == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
+    if s.phase ~= "browse" then return end
+    local ok, r = pcall(A.GetBrowseResults)
+    local best
+    if ok and type(r) == "table" then
+      for i = 1, getn(r) do
+        local e = r[i]
+        if e and e.itemKey and e.itemKey.itemID == id and e.minPrice and e.minPrice > 0 and (not best or e.minPrice < best.minPrice) then best = e end
+      end
     end
-  end, "ahtimeout")
+    if not best then
+      if (s.more or 0) < 3 and not A.HasFullBrowseResults() then
+        s.more = (s.more or 0) + 1
+        pcall(A.RequestMoreBrowseResults)
+        return
+      end
+      s.waiting = nil
+      self:Cancel("ahtimeout")
+      return self:FinishTarget()
+    end
+    s.phase = "search"
+    s.key = best.itemKey
+    s.minPrice = best.minPrice
+    self:Cancel("ahtimeout")
+    local function sendSearch()
+      local sc = BB.scan
+      if not sc or sc.waiting ~= id then return end
+      if not A.IsThrottledMessageSystemReady() then
+        BB:After(0.4, sendSearch, "ahsearch")
+        return
+      end
+      local ok2, err2 = pcall(A.SendSearchQuery, sc.key, SEARCH_SORTS, false)
+      BBFLog("AH Angebotssuche id=" .. id .. " -> " .. tostring(ok2) .. " " .. tostring(err2))
+      armTimeout()
+    end
+    sendSearch()
+    return
+  end
+  if s.phase ~= "search" then return end
+  local list = {}
+  local n = 0
+  if ev == "COMMODITY_SEARCH_RESULTS_UPDATED" and a1 == id then
+    n = tonumber(A.GetNumCommoditySearchResults(id)) or 0
+    for i = 1, math.min(n, 60) do
+      local info = A.GetCommoditySearchResultInfo(id, i)
+      if info and info.unitPrice and info.unitPrice > 0 then table.insert(list, info.unitPrice) end
+    end
+  elseif ev == "ITEM_SEARCH_RESULTS_UPDATED" and type(a1) == "table" and a1.itemID == id then
+    n = tonumber(A.GetNumItemSearchResults(s.key)) or 0
+    for i = 1, math.min(n, 60) do
+      local info = A.GetItemSearchResultInfo(s.key, i)
+      if info and info.buyoutAmount and info.buyoutAmount > 0 then
+        table.insert(list, floor(info.buyoutAmount / math.max(1, info.quantity or 1)))
+      end
+    end
+  else
+    return
+  end
+  if getn(list) == 0 and s.minPrice then table.insert(list, s.minPrice) end
+  table.sort(list)
+  s.hits = list
+  s.seen = s.seen + n
+  s.waiting = nil
+  self:Cancel("ahtimeout")
+  BBFLog("AH id=" .. id .. ": " .. n .. " Angebote, niedrigster Einzelpreis " .. tostring(list[1]))
+  self:FinishTarget()
 end
 
 -- Auswertung eines Items abschliessen und zum naechsten gehen
