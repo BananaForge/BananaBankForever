@@ -145,3 +145,36 @@ noch **nicht im echten Forever-Client getestet** (nur mit einem Forever-Stub: Lu
 5. Mit einem zweiten Client (1.12er BananaGuild) pruefen, ob Presence/Aktivitaet/Daten ankommen (`/bgd who`, `/bgd activity`).
 6. Text aus `/bgfe` und `/bbfe` zurueckschicken.
 
+
+## BananaLootline (Forever-Fassung)
+
+Ordner `BananaLootline/` ist die Forever-Fassung des Gear- und Lootline-Planers BananaLootline (Stand 0.24.6 des 1.12er Repos
+[BananaLootline](https://github.com/BananaForge/BananaLootline)). Wie BananaGuild wird sie **nicht von Hand gepflegt**, sondern erzeugt:
+
+    python3 tools/port_bananalootline.py <Pfad zum BananaLootline-Checkout>        # schreibt BananaLootline/ neu
+    LUAC50=<Pfad zu luac 5.0.3> python3 tools/port_bananalootline.py <Pfad>        # dazu Lua-5.0-Parse-Test
+    cd BananaLootline && lua5.1 ../tools/test_forever_lootline.lua                  # Lauftest mit Forever-Stub
+
+Von Hand gepflegt: `BananaLootline/Lootline_Forever.lua`. `Compat_Forever.lua` und `BananaPresence.lua` kopiert das Skript aus `BananaBank/`.
+
+Was angepasst ist:
+* `.toc` mit `## Interface: 16001`, `Compat_Forever.lua` und `Lootline_Forever.lua` zuerst.
+* `CreateFrame/getglobal/string.gfind` -> `BBCreateFrame/BBGetGlobal/BBgfind` (Handler mit `this`/`arg1`, `BackdropTemplate`).
+* Item-Tooltip: 1.12 ersetzt `GameTooltip.SetHyperlink/SetBagItem/SetInventoryItem/SetLootItem/Hide`. In Forever nur `hooksecurefunc` und
+  `HookScript("OnHide")`, der Link kommt aus `GameTooltip:GetItem()` (kein Taint).
+* Auswahlmenues (Spezialisierung, Quellen, Statgewichte, Werte-Kaesten): Forever ruft `func(button)` statt `this` zu setzen.
+* `GetInventorySlotInfo` -> `BLLSlotInfo`: unbekannte alte Platznamen (`RangedSlot`, `AmmoSlot`) werfen im neuen Client einen Fehler, dann gilt die 1.12-Nummer.
+* Talente (`BLLGetTalentTabInfo`, auch mit vorangestellter Nummer), Ruf (`C_Reputation`), Addon-Liste (`C_AddOns`) in 1.12-Reihenfolge.
+* Charakterwerte-Kaesten mit `pcall` (moegliche "geheime" Kampfwerte), Minimap-Knopf mit den Forever-Massen.
+
+Noch **nicht im echten Forever-Client getestet** (nur mit dem Forever-Stub). Unsicher sind vor allem: Talenterkennung (sonst Spezialisierung
+im Fenster waehlen), Waffenfertigkeiten (`GetNumSkillLines`), das Lehrerfenster (Extras-Lasche) und ob die Tooltip-Zeilen des neuen Clients
+(z. B. "+5 Agility") so aussehen wie in 1.12. Gegenstaende mit abweichender Item-ID im Forever-Client werden in der eingebauten Datenbank nicht gefunden.
+
+### Test im Forever-Client
+1. Ordner `BananaLootline/` nach `_classic_beta_/Interface/AddOns/BananaLootline` kopieren (der Ordnername muss `BananaLootline` heissen, wegen der Bilder).
+2. `/console scriptErrors 1`, einloggen. Die Lademeldung endet mit `Forever /bllfe`.
+3. `/bll` oeffnet das Fenster, "Upgrades suchen" starten, `/bll selftest`.
+4. `/bllfe` zeigt eine Diagnose zum Kopieren (Strg+A, Strg+C): Client, Lootline-Fehler, Talente roh und gelesen, Ausruestungsplaetze,
+   Tooltip-Zeilen und gelesene Werte des ersten angelegten Gegenstands, Zustand der Suche, vorhandene Funktionen, dazu der Bericht von `/bbfe`.
+5. Text aus `/bllfe` zurueckschicken.

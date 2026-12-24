@@ -83,3 +83,15 @@ Arbeite auf einem eigenen Branch/Repo, nie auf dem 1.12-Hauptrepo. Antworte auf 
 - `PlaySound` nimmt Zahlen (`SOUNDKIT`), Namen werden ignoriert; `UISpecialFrames` existiert weiter.
 - Kanal-Beitraege per Zeitgeber werden blockiert (siehe Gilden-Funktionen): Echo pruefen, sonst beim naechsten Klick/Tastendruck mitsenden.
 - Fenster-Vorlage `UIPanelScrollBarTemplate` (Schieberegler neben eigenen Listen) fehlt eventuell: Rueckfall auf einen einfachen senkrechten `Slider`.
+
+
+## Aus der Portierung von BananaLootline
+- Auswahlmenues (UIDropDownMenu): Eintraege werden als `func(button, arg1, arg2, checked)` aufgerufen, `this` ist nicht gesetzt. Port-Regel:
+  `info.func = function()` -> `function(btn) local this = btn or this;` (im 1.12er Client ist `btn` nil, dann gilt das globale `this`).
+- `GetInventorySlotInfo("RangedSlot")`/`("AmmoSlot")` kann im modernen Client einen Fehler werfen: Wrapper mit festen 1.12-Nummern (0-19).
+- Item-Tooltips: nicht `GameTooltip.SetHyperlink = ...` ersetzen, sondern `hooksecurefunc(GameTooltip, "SetHyperlink", fn)` und den Link
+  per `GameTooltip:GetItem()` holen; Zuruecksetzen ueber `GameTooltip:HookScript("OnHide", fn)`.
+- `GetTalentTabInfo` kann (wie in neueren Classic-Clients) eine Nummer voranstellen: `id, name, beschreibung, icon, punkte`.
+- Ruf: `GetNumFactions/GetFactionInfo` -> `C_Reputation.GetNumFactions/GetFactionDataByIndex(i)` (Tabelle mit name, reaction, isHeader).
+- Eigene Fehler: die zuerst geladene `Compat_Forever.lua` sammelt nur Fehler mit BananaBank/BananaGuild im Text. Ein weiteres Addon haengt
+  sich selbst in `seterrorhandler` ein (Kette) und legt seine Fehler zusaetzlich in `BananaForever.errors` ab.
