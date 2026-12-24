@@ -367,18 +367,37 @@ function BB:OnAHResult(ev, a1)
         if e and e.itemKey and e.itemKey.itemID == id and e.minPrice and e.minPrice > 0 and (not best or e.minPrice < best.minPrice) then best = e end
       end
     end
+    if not best and ok and type(r) == "table" then
+      -- gleicher Name, andere ID? (nur zur Sicherheit; der Preis wird trotzdem unter unserer ID gespeichert)
+      local want = string.lower(self:ItemInfo(id) or "")
+      for i = 1, getn(r) do
+        local e = r[i]
+        if e and e.itemKey and e.minPrice and e.minPrice > 0 and want ~= "" then
+          local okI, ki = pcall(A.GetItemKeyInfo, e.itemKey)
+          if okI and type(ki) == "table" and ki.itemName and string.lower(ki.itemName) == want and (not best or e.minPrice < best.minPrice) then best = e end
+        end
+      end
+      if best then BBFLog("AH: Item " .. id .. " nur ueber den Namen gefunden (ID im AH: " .. tostring(best.itemKey.itemID) .. ")") end
+    end
     if not best then
       if (s.more or 0) < 3 and not A.HasFullBrowseResults() then
         s.more = (s.more or 0) + 1
         pcall(A.RequestMoreBrowseResults)
         return
       end
+      -- Beleg fuer die Fehlersuche: was hat das Auktionshaus auf diesen Namen geliefert?
+      local ids = {}
+      if ok and type(r) == "table" then
+        for i = 1, math.min(getn(r), 6) do ids[i] = tostring(r[i].itemKey and r[i].itemKey.itemID) .. ":" .. tostring(r[i].minPrice) end
+      end
+      BBFLog("AH nicht gefunden: id=" .. id .. " '" .. tostring(self:ItemInfo(id)) .. "' Treffer=" .. ((ok and type(r) == "table") and getn(r) or -1) .. " voll=" .. tostring(A.HasFullBrowseResults()) .. " erste=" .. table.concat(ids, ","))
       s.waiting = nil
       self:Cancel("ahtimeout")
       return self:FinishTarget()
     end
     s.phase = "search"
     s.key = best.itemKey
+    s.keyID = best.itemKey.itemID or id
     s.minPrice = best.minPrice
     self:Cancel("ahtimeout")
     local function sendSearch()
@@ -398,13 +417,14 @@ function BB:OnAHResult(ev, a1)
   if s.phase ~= "search" then return end
   local list = {}
   local n = 0
-  if ev == "COMMODITY_SEARCH_RESULTS_UPDATED" and a1 == id then
-    n = tonumber(A.GetNumCommoditySearchResults(id)) or 0
+  local kid = s.keyID or id
+  if ev == "COMMODITY_SEARCH_RESULTS_UPDATED" and a1 == kid then
+    n = tonumber(A.GetNumCommoditySearchResults(kid)) or 0
     for i = 1, math.min(n, 60) do
-      local info = A.GetCommoditySearchResultInfo(id, i)
+      local info = A.GetCommoditySearchResultInfo(kid, i)
       if info and info.unitPrice and info.unitPrice > 0 then table.insert(list, info.unitPrice) end
     end
-  elseif ev == "ITEM_SEARCH_RESULTS_UPDATED" and type(a1) == "table" and a1.itemID == id then
+  elseif ev == "ITEM_SEARCH_RESULTS_UPDATED" and type(a1) == "table" and a1.itemID == kid then
     n = tonumber(A.GetNumItemSearchResults(s.key)) or 0
     for i = 1, math.min(n, 60) do
       local info = A.GetItemSearchResultInfo(s.key, i)
