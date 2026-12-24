@@ -56,7 +56,7 @@ if not G.C_ChatInfo then
   return
 end
 
-BananaForever = { version = "0.3.0", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.3.1", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -604,36 +604,76 @@ local function diagAH()
   add("SupportsCopperValues: " .. packed({ pcall(A.SupportsCopperValues) }))
   local key = A.MakeItemKey and A.MakeItemKey(3575)
   add("MakeItemKey(3575): " .. dump(key, 2))
-  add("GetItemCommodityStatus(Eisenbarren): " .. packed({ pcall(A.GetItemCommodityStatus, key) }))
-  add("GetAvailablePostCount: " .. packed({ pcall(A.GetAvailablePostCount) }))
+  add("GetItemKeyInfo(Eisenbarren): " .. packed({ pcall(A.GetItemKeyInfo, key) }))
+  add("Enum.AuctionHouseSortOrder: " .. enumList(Enum and Enum.AuctionHouseSortOrder))
+  add("Enum.ItemCommodityStatus: " .. enumList(Enum and Enum.ItemCommodityStatus))
+  add("GetBrowseResults (aktuell): " .. packed({ pcall(A.GetBrowseResults) }))
   return table.concat(o, "\n")
 end
 
--- /bbfe ahtest <ItemID>: wie ein Spieler nach dem Item suchen und die Ergebnisse ins Protokoll schreiben
+-- /bbfe ahtest <ItemID> und /bbfe ahbrowse <Name>: wie ein Spieler suchen, alles Passende ins Protokoll schreiben
 FE.ahWant = nil
 function FE.ahTest(ev, a1)
   local A = G.C_AuctionHouse
   local w = FE.ahWant
   if not A or not w then return end
-  if ev == "COMMODITY_SEARCH_RESULTS_UPDATED" then
+  if ev == "COMMODITY_SEARCH_RESULTS_UPDATED" and w.id then
     local n = A.GetNumCommoditySearchResults(w.id)
     flog("Ergebnis (Massenware) id=" .. w.id .. ": " .. tostring(n) .. " Angebote")
     for i = 1, math.min(tonumber(n) or 0, 5) do flog("   " .. i .. ": " .. dump(A.GetCommoditySearchResultInfo(w.id, i), 2)) end
-  elseif ev == "ITEM_SEARCH_RESULTS_UPDATED" then
+  elseif ev == "ITEM_SEARCH_RESULTS_UPDATED" and w.key then
     local n = A.GetNumItemSearchResults(w.key)
-    flog("Ergebnis (Einzelitem) id=" .. w.id .. ": " .. tostring(n) .. " Angebote")
+    flog("Ergebnis (Einzelitem) id=" .. tostring(w.id) .. ": " .. tostring(n) .. " Angebote")
     for i = 1, math.min(tonumber(n) or 0, 5) do flog("   " .. i .. ": " .. dump(A.GetItemSearchResultInfo(w.key, i), 2)) end
+  elseif ev == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" then
+    local ok, r = pcall(A.GetBrowseResults)
+    local n = (ok and type(r) == "table") and table.getn(r) or -1
+    flog("Ergebnis (Suche nach Name): " .. tostring(n) .. " Treffer")
+    for i = 1, math.min(n, 6) do flog("   " .. i .. ": " .. dump(r[i], 3)) end
   end
 end
+
+-- kurz alle Ereignisse mit AH-Bezug mitschreiben (damit wir die echten Namen sehen)
+local allf = origCreateFrame("Frame")
+local CATCH = { "AUCTION", "SEARCH", "COMMODITY", "THROTTL", "BROWSE", "ITEM_KEY", "REPLICATE", "OWNED", "BID" }
+allf:SetScript("OnEvent", function(self, ev, a1, a2)
+  if not FE.ahCatch then return end
+  for i = 1, table.getn(CATCH) do
+    if string.find(ev, CATCH[i], 1, true) then
+      flog("ALLE " .. ev .. ": " .. tostring(a1) .. ", " .. tostring(a2))
+      FE.ahTest(ev, a1)
+      return
+    end
+  end
+end)
+local function ahCatchOn()
+  FE.ahCatch = true
+  pcall(allf.RegisterAllEvents, allf)
+  if G.C_Timer and G.C_Timer.After then
+    G.C_Timer.After(10, function() FE.ahCatch = nil pcall(allf.UnregisterAllEvents, allf) end)
+  end
+end
+
 local function ahTest(id)
   local A = G.C_AuctionHouse
   if not A or not id then flog("ahtest: keine ID") return end
   local key = A.MakeItemKey(id)
   FE.ahWant = { id = id, key = key }
-  local okc, st = pcall(A.GetItemCommodityStatus, key)
-  flog("ahtest id=" .. id .. " Status Massenware/Einzel (2/1/0): " .. tostring(okc and st))
+  flog("ahtest id=" .. id .. " GetItemKeyInfo: " .. packed({ pcall(A.GetItemKeyInfo, key) }))
+  ahCatchOn()
   local ok, err = pcall(A.SendSearchQuery, key, {}, true)
-  flog("SendSearchQuery -> " .. tostring(ok) .. " " .. tostring(err))
+  flog("SendSearchQuery(key, {}, true) -> " .. tostring(ok) .. " " .. tostring(err))
+end
+
+local function ahBrowse(name)
+  local A = G.C_AuctionHouse
+  if not A or not name or name == "" then flog("ahbrowse: kein Name") return end
+  FE.ahWant = { name = name }
+  ahCatchOn()
+  local sortOrder = Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price or 0
+  local q = { searchString = name, sorts = { { sortOrder = sortOrder, reverseSort = false } }, filters = {}, itemClassFilters = {} }
+  local ok, err = pcall(A.SendBrowseQuery, q)
+  flog("SendBrowseQuery('" .. name .. "') -> " .. tostring(ok) .. " " .. tostring(err))
 end
 
 G.SLASH_BBFE1 = "/bbfe"
@@ -641,7 +681,12 @@ G.SlashCmdList["BBFE"] = function(msg)
   if msg == "ah" then showText(diagAH()) return end
   if string.sub(msg or "", 1, 6) == "ahtest" then
     ahTest(tonumber(string.sub(msg, 8)))
-    DEFAULT_CHAT_FRAME:AddMessage("BananaForever: Suche gesendet, danach /bbfe fuer das Ergebnis")
+    DEFAULT_CHAT_FRAME:AddMessage("BananaForever: Suche gesendet, nach ca. 10 Sekunden /bbfe")
+    return
+  end
+  if string.sub(msg or "", 1, 8) == "ahbrowse" then
+    ahBrowse(string.sub(msg, 10))
+    DEFAULT_CHAT_FRAME:AddMessage("BananaForever: Suche gesendet, nach ca. 10 Sekunden /bbfe")
     return
   end
   if msg == "bank" then showText(diagBank()) return end
