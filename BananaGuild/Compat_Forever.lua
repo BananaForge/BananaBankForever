@@ -60,7 +60,7 @@ end
 -- Mehrere Banana-Addons (BananaBank, BananaGuild) liefern dieselbe Datei mit: die zuerst geladene Kopie gilt, alle anderen tun nichts.
 if rawget(G, "BB_FOREVER") then return end
 
-BananaForever = { version = "0.7.0", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.8.0", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -106,10 +106,27 @@ local function setArgs(self, ev, a1, a2, a3, a4, a5, a6, a7, a8, a9)
   G.arg1, G.arg2, G.arg3, G.arg4, G.arg5, G.arg6, G.arg7, G.arg8, G.arg9 = a1, a2, a3, a4, a5, a6, a7, a8, a9
 end
 
+-- Ereignisse des alten Clients, die es in Forever unter anderem Namen gibt: wird das alte Ereignis abgelehnt, hoert der Frame auf das
+-- neue; der Handler bekommt dann weiter den ALTEN Namen (event == "RAID_ROSTER_UPDATE"), je alter Name einmal.
+local EVENT_ALIAS = {
+  RAID_ROSTER_UPDATE = "GROUP_ROSTER_UPDATE",
+  PARTY_MEMBERS_CHANGED = "GROUP_ROSTER_UPDATE",
+}
+
 local function wrapHandler(name, fn)
   if type(fn) ~= "function" then return fn end
   if name == "OnEvent" then
-    return function(self, ev, a1, a2, a3, a4, a5, a6, a7, a8, a9)
+    local run
+    local function dispatch(self, ev, a1, a2, a3, a4, a5, a6, a7, a8, a9)
+      local map = rawget(self, "__bbalias")
+      local olds = map and map[ev]
+      if olds then
+        for i = 1, table.getn(olds) do run(self, olds[i], a1, a2, a3, a4, a5, a6, a7, a8, a9) end
+        return
+      end
+      return run(self, ev, a1, a2, a3, a4, a5, a6, a7, a8, a9)
+    end
+    run = function(self, ev, a1, a2, a3, a4, a5, a6, a7, a8, a9)
       -- Im Kampf/Bossbegegnungen sind Chat- und Addon-Texte "geheime Werte": damit kann Addon-Code nicht rechnen
       -- (string.sub & Co. werfen Fehler). Solche Ereignisse ueberspringen.
       local sec = G.issecretvalue
@@ -121,6 +138,7 @@ local function wrapHandler(name, fn)
       G.this, G.event = ot, oe
       G.arg1, G.arg2, G.arg3, G.arg4 = o1, o2, o3, o4
     end
+    return dispatch
   elseif name == "OnUpdate" then
     return function(self, elapsed)
       local ot, o1 = G.this, G.arg1
@@ -195,7 +213,19 @@ local function patchFrame(f)
     local oReg = f.RegisterEvent
     rawset(f, "RegisterEvent", function(self, ev)
       local ok = pcall(oReg, self, ev)
-      if not ok then FE.skipped[ev] = true flog("Ereignis nicht vorhanden: " .. tostring(ev)) end
+      if not ok then
+        local al = EVENT_ALIAS[ev]
+        if al and pcall(oReg, self, al) then
+          local map = rawget(self, "__bbalias")
+          if not map then map = {} rawset(self, "__bbalias", map) end
+          local l = map[al]
+          if not l then l = {} map[al] = l end
+          l[table.getn(l) + 1] = ev
+          flog("Ereignis " .. tostring(ev) .. " -> " .. al)
+        else
+          FE.skipped[ev] = true flog("Ereignis nicht vorhanden: " .. tostring(ev))
+        end
+      end
     end)
   end
   if f.SetBagItem and f.NumLines then
@@ -234,7 +264,7 @@ function G.BBCreateFrame(ftype, name, parent, template, id)
   return patchFrame(f)
 end
 
-local OWN = { "BananaBank", "BananaGuild", "BananaPresence", "BananaActivity", "BB" }
+local OWN = { "BananaBank", "BananaGuild", "BananaLoot", "BananaPresence", "BananaActivity", "BB" }
 function G.BBGetGlobal(name)
   -- 1.12: SendMailItemButton1..; Forever: SendMailAttachment1..12
   if type(name) == "string" then
@@ -398,7 +428,7 @@ local function isOurs(msg)
   msg = tostring(msg or "")
   return string.find(msg, "BananaBank", 1, true) or string.find(msg, "BananaForever", 1, true)
          or string.find(msg, "BananaPresence", 1, true) or string.find(msg, "BananaActivity", 1, true)
-         or string.find(msg, "BananaGuild", 1, true)
+         or string.find(msg, "BananaGuild", 1, true) or string.find(msg, "BananaLoot", 1, true)
 end
 if G.seterrorhandler and G.geterrorhandler then
   local prev = G.geterrorhandler()
@@ -441,6 +471,8 @@ local function showText(text)
   edit:SetText(text)
   win:Show()
 end
+
+FE.ShowText = showText   -- fuer die Diagnose-Befehle anderer Banana-Addons (/blfe, /bgfe)
 
 local function report()
   local out = { "== BananaForever " .. FE.version .. " Fehlerbericht ==" }
