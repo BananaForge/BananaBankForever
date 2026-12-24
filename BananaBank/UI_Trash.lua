@@ -197,7 +197,13 @@ function UI:BuildTrashWindow()
   self.trashWin = f
   f:SetWidth(232)
   f:SetHeight(150)
-  f:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", -30, -14)
+  if BB_FOREVER then
+    -- Forever: das Haendlerfenster hat keinen breiten Zierrand wie in 1.12; daneben setzen und ueber dessen Inhalt legen
+    f:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 4, -8)
+    f:SetFrameLevel((MerchantFrame:GetFrameLevel() or 1) + 20)
+  else
+    f:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", -30, -14)
+  end
   f:SetBackdrop({
     bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
     edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
