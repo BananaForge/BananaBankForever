@@ -159,6 +159,8 @@ function UI:LotsePrimary()
   if step == 1 then
     if r.cl and next(r.cl) ~= nil then BB:AcceptCrafter(r) else BB:ConfirmRequest(r) end
   elseif step == 2 then
+    -- im grossen Fenster waehlen die zwei Knoepfe den Lieferweg; sonst gilt der zuletzt gewaehlte
+    if L.step2way then BB:SetDeliverMode(L.step2way) end
     BB:FetchFor(r)
   elseif step == 3 then
     if BB:DeliverMode() == "trade" then BB:TradeStep() else BB:SendNextMail() end
@@ -333,6 +335,12 @@ function UI:BuildLotse()
     UI:Refresh()
   end, "ok")
   f.bOv = self:Button(f, 72, 18, "LO_OVERVIEW", function() UI:OpenSendOverview() end, "flat")
+  -- Holen mit Wahl des Lieferwegs: links Post, rechts Handel
+  f.b2t = self:Button(f, 100, 22, "", function()
+    UI.L.step2way = "trade"
+    UI:LotsePrimary()
+    UI.L.step2way = "mail"
+  end, "primary")
   -- Lieferweg: Post oder Handel
   f.bWay = self:Button(f, 100, 18, "", function()
     BB:SetDeliverMode(BB:DeliverMode() == "trade" and "mail" or "trade")
@@ -483,7 +491,7 @@ end
 
 local function showOnly(f, list)
   local all = { f.t1, f.t2, f.cl1, f.cv1, f.cl2, f.cv2, f.bar, f.b1, f.b2, f.b3, f.b4, f.chk, f.chk2, f.foot,
-    f.mini, f.miniBtn, f.qfoot, f.bAll, f.bOv, f.bWay }
+    f.mini, f.miniBtn, f.qfoot, f.bAll, f.bOv, f.bWay, f.b2t }
   for i = 1, getn(all) do all[i]:Hide() end
   for i = 1, getn(list) do list[i]:Show() end
 end
@@ -515,6 +523,7 @@ function UI:RefreshLotse()
     r = nil
   end
   local step = self:LotseStep(r)
+  if step ~= 2 then L.step2way = nil end
   local nOpen = getn(here) + getn(away)
   f.count:SetText(string.format(T("LO_COUNT"), nOpen))
   f.modeBtn.fs:SetText(T("LO_MODE_" .. L.mode))
@@ -711,16 +720,19 @@ function UI:RefreshLotse()
     f.cv1:SetText(now > 0 and BB.Money(now) or T("LO_NONE"))
     f.b2:ClearAllPoints()
     f.b2:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -142)
-    f.b2:SetWidth(W - 20)
-    setBtnText(f.b2, T("LO_FETCH"))
+    f.b2:SetWidth((W - 20) / 2 - 2)
+    setBtnText(f.b2, T("LO_FETCH_MAIL"))
     f.b2:SetOn(not BB.job)
+    f.b2t:ClearAllPoints()
+    f.b2t:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -142)
+    f.b2t:SetWidth((W - 20) / 2 - 2)
+    setBtnText(f.b2t, T("LO_FETCH_TRADE"))
+    f.b2t:SetOn(not BB.job)
+    f.b2t:Show()
+    L.step2way = "mail"
     f.chk2:ClearAllPoints()
     f.chk2:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -168)
-    f.chk2:SetWidth(112)
-    f.bWay:ClearAllPoints()
-    f.bWay:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -168)
-    setBtnText(f.bWay, BB:DeliverMode() == "trade" and T("LO_WAY_TRADE") or T("LO_WAY_MAIL"))
-    f.bWay:Show()
+    f.chk2:SetWidth(W - 20)
     f.chk2.Update()
     return
   end
@@ -962,7 +974,8 @@ function UI:BuildSendOverview()
   end
   local go = self:Button(f, 160, 22, "OV_GO", function()
     f:Hide()
-    if BB.mailOpen then BB:SendNextMail() end
+    if BB:DeliverMode() == "trade" then BB:TradeStep()
+    elseif BB.mailOpen then BB:SendNextMail() end
     UI:Refresh()
   end, "primary")
   go:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 26, 22)
@@ -1011,4 +1024,72 @@ function UI:OpenSendOverview()
   self:BuildSendOverview()
   self.ovWin:Show()
   self:RefreshSendOverview()
+end
+
+
+-- ------------------------------------------------------------
+-- Kaeufer-Seite: wenn eine Bank handelt, Zahlung (Nachnahme oder AH-Preis) ins Handelsfenster legen
+-- ------------------------------------------------------------
+function UI:BuildPayPopup()
+  if self.payWin then return end
+  local f = BBCreateFrame("Frame", "BananaBankPay", UIParent)
+  self.payWin = f
+  f:SetWidth(270)
+  f:SetHeight(122)
+  f:SetFrameStrata("DIALOG")
+  f:SetToplevel(true)
+  f:SetBackdrop({
+    bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = false, tileSize = 16, edgeSize = 14,
+    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+  })
+  f:SetBackdropColor(0.03, 0.045, 0.11, 0.98)
+  f:SetBackdropBorderColor(C.brass[1], C.brass[2], C.brass[3], 1)
+  f:Hide()
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 2, 2)
+  local title = self:Font(f, 13, C.gold, UI.FONT_TITLE)
+  title:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -12)
+  self:Loc(title, "PAY_TITLE")
+  f.l1 = self:Font(f, 11, C.text)
+  f.l1:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -34)
+  f.l1:SetWidth(246)
+  f.l1:SetHeight(28)
+  f.l1:SetJustifyV("TOP")
+  f.l2 = self:Font(f, 12, C.gold)
+  f.l2:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -64)
+  f.l2:SetWidth(246)
+  f.l2:SetHeight(16)
+  f.put = self:Button(f, 246, 22, "PAY_PUT", function()
+    local tr = BB.buyerTrade
+    if tr then BB:PayFill(tr) end
+  end, "primary")
+  f.put:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 12)
+end
+
+function UI:ShowPayPopup(tr)
+  self:BuildPayPopup()
+  local f = self.payWin
+  f:ClearAllPoints()
+  if TradeFrame and TradeFrame.IsVisible and TradeFrame:IsVisible() then
+    f:SetPoint("TOPLEFT", TradeFrame, "TOPRIGHT", 6, 0)
+  else
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+  end
+  f.l1:SetText(string.format(T("PAY_TEXT"), tr.bank))
+  local amount = tr.amount or 0
+  local amt = amount > 0 and BB.Money(amount) or T("PAY_FREE")
+  f.l2:SetText(amt .. "  |cff9a9cb3" .. (tr.exact and T("PAY_EXACT") or T("PAY_EST")) .. "|r")
+  if tr.filled then
+    f.put.fs:SetText(T("PAY_FILLED"))
+    f.put:SetOn(false)
+  else
+    f.put.fs:SetText(T("PAY_PUT"))
+    f.put:SetOn(amount > 0)
+  end
+  f:Show()
+end
+
+function UI:HidePayPopup()
+  if self.payWin then self.payWin:Hide() end
 end

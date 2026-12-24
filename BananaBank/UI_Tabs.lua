@@ -853,7 +853,7 @@ function UI:BuildBank(parent)
   end)
   Bk.fetch:SetPoint("LEFT", Bk.reject, "RIGHT", 6, 0)
   Bk.send = self:Button(left, 118, 24, "BTN_SEND", function()
-    BB:SendNextMail()
+    if BB:DeliverMode() == "trade" then BB:TradeStep() else BB:SendNextMail() end
     UI:Refresh()
   end, "primary")
   Bk.send:SetPoint("LEFT", Bk.fetch, "RIGHT", 6, 0)
@@ -1112,8 +1112,14 @@ function UI:RefreshBank()
   Bk.reject:SetOn(st == "open" or st == "confirmed" or st == "expired")
   Bk.fetch:SetOn(st == "confirmed" and not BB.job)
   Bk.mark:SetOn(st == "confirmed")
-  Bk.send:SetOn(prepHere and BB.mailOpen and not p.sending)
-  if prepHere then
+  if BB:DeliverMode() == "trade" then
+    Bk.send:SetOn(prepHere and true or false)
+  else
+    Bk.send:SetOn(prepHere and BB.mailOpen and not p.sending)
+  end
+  if prepHere and BB:DeliverMode() == "trade" then
+    Bk.send.fs:SetText(T("BTN_TRADE"))
+  elseif prepHere then
     Bk.send.fs:SetText(string.format(T("BTN_SEND_N"), p.idx, getn(p.slots)))
   else
     Bk.send.fs:SetText(T("BTN_SEND"))

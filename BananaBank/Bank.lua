@@ -1996,9 +1996,82 @@ function BB:TradePlace()
     return
   end
   self.tradePlan = { r = p.r, entries = entries, cod = cod, placed = true }
+  -- dem Kaeufer den Betrag mitteilen (sein Client legt ihn ins Handelsfenster): Y~<Kaeufer>~<Code>~<Kupfer>
+  self:Send("Y~" .. p.r.p .. "~" .. p.r.id .. "~" .. cod)
   BBFLog("TradePlace: " .. getn(entries) .. " Stapel fuer " .. tostring(p.r.p) .. ", Preis " .. tostring(cod))
   self:Print(string.format(self.T("TR_PLACED"), getn(entries), BB.Money(cod)))
   if self.UI then self.UI:Refresh() end
+end
+
+-- ---- Kaeufer-Seite -----------------------------------------------------
+-- Gold ins eigene Handelsfenster legen (Forever: SetTradeMoney, sonst das Betragsfeld)
+function BB:SetTradeGold(copper)
+  if SetTradeMoney then
+    local ok = pcall(SetTradeMoney, copper)
+    if ok then return true end
+  end
+  if MoneyInputFrame_SetCopper and TradePlayerInputMoneyFrame then
+    return pcall(MoneyInputFrame_SetCopper, TradePlayerInputMoneyFrame, copper)
+  end
+  return false
+end
+
+function BB:PayFill(tr)
+  if not tr or (tr.amount or 0) <= 0 then return end
+  self:SetTradeGold(tr.amount)
+  tr.filled = true
+  BBFLog("Zahlung eingelegt: " .. tostring(tr.amount) .. " fuer " .. tostring(tr.bank))
+  if self.UI then self.UI:ShowPayPopup(tr) end
+end
+
+-- eine Bank handelt uns an: haben wir eine bestaetigte Anfrage? Dann Zahlungs-Fenster zeigen
+function BB:BuyerTradeShow()
+  if self:IsBank() then return end
+  local partner = UnitName("NPC") or UnitName("target")
+  if not partner or not self:MayBeBank(partner) then return end
+  local me = self:Me()
+  local est, have = 0, false
+  for _, r in pairs(BananaBankDB.reqs) do
+    if r.p == me and r.s == "confirmed" then
+      have = true
+      est = est + (self:RequestCodTotals(r) or 0)
+    end
+  end
+  if not have then return end
+  self.buyerTrade = { bank = partner, estimate = est, amount = est, exact = false }
+  self:PayUpdate()
+end
+
+function BB:BuyerTradeClosed()
+  self.buyerTrade = nil
+  if self.UI then self.UI:HidePayPopup() end
+end
+
+-- Betrag der Bank ("Y~") oder Schaetzung; mit exaktem Betrag wird (Standard) automatisch eingelegt
+function BB:PayUpdate()
+  local tr = self.buyerTrade
+  if not tr then return end
+  local ask = self.tradeAsk
+  if ask and ask.bank == tr.bank and (GetTime() - ask.t) < 180 then
+    tr.amount = ask.m
+    tr.exact = true
+  else
+    tr.amount = tr.estimate
+    tr.exact = false
+  end
+  if tr.exact and not tr.filled and BananaBankDB.autoPay ~= false and tr.amount > 0 then
+    self:PayFill(tr)
+    return
+  end
+  if self.UI then self.UI:ShowPayPopup(tr) end
+end
+
+function BB:OnTradeAsk(sender, msg)
+  local f = BB.Split(msg, "~")
+  if f[2] ~= self:Me() then return end
+  self.tradeAsk = { bank = sender, code = f[3], m = tonumber(f[4]) or 0, t = GetTime() }
+  BBFLog("Betrag von " .. tostring(sender) .. " fuer " .. tostring(f[3]) .. ": " .. tostring(f[4]))
+  self:PayUpdate()
 end
 
 -- Knopf der Lotsen-Anzeige im Handel-Modus

@@ -174,6 +174,7 @@ ev:SetScript("OnEvent", function()
   elseif event == "TRADE_SHOW" then
     BB:TradeShow()
     BB:TradeAuto()
+    BB:BuyerTradeShow()
     if BB.UI then BB.UI:Refresh() end
 
   elseif event == "TRADE_ACCEPT_UPDATE" or event == "TRADE_TARGET_ITEM_CHANGED"
@@ -190,6 +191,7 @@ ev:SetScript("OnEvent", function()
 
   elseif event == "TRADE_CLOSED" then
     BB:TradeClosed()
+    BB:BuyerTradeClosed()
 
   elseif event == "AUCTION_ITEM_LIST_UPDATE" then
     BB:OnAuctionUpdate()
@@ -338,6 +340,10 @@ SlashCmdList["BANANABANK"] = function(msg)
     if restLower == "trade" or restLower == "handel" then BB:SetDeliverMode("trade")
     elseif restLower == "mail" or restLower == "post" then BB:SetDeliverMode("mail") end
     BB:Print("deliver: " .. BB:DeliverMode())
+  elseif cmd == "autopay" then
+    -- /bb autopay on|off : Zahlung bei Lieferung per Handel automatisch ins Handelsfenster legen
+    if restLower == "off" then BananaBankDB.autoPay = false elseif restLower == "on" then BananaBankDB.autoPay = nil end
+    BB:Print("autopay: " .. (BananaBankDB.autoPay == false and "off" or "on"))
   elseif cmd == "mailconfirm" then
     -- Forever: Abfrage "Really send X these items?" beim Versand durch das Addon automatisch bestaetigen
     if restLower == "off" then BananaBankDB.mailConfirm = false elseif restLower == "on" then BananaBankDB.mailConfirm = nil end
