@@ -53,3 +53,8 @@ Diese Funktionen sind im Forever-Client vorerst ohne Wirkung oder liefern leere 
 3. `/bbfe` zeigt gesammelte BananaBank-Fehler und uebersprungene Ereignisse in einem Fenster zum Kopieren (`/bbfe clear` leert).
 4. Erwartet: Das Addon laedt, `/bb` antwortet, nach kurzer Zeit kommen die Bestaende der Bank-Chars per Gildenkanal an (`/bb status`).
 5. Fehlertext aus `/bbfe` kopieren und schicken.
+
+### Dieselbe Ordner-Kopie im 1.12er Client
+Alle Dateien laufen in Lua 5.0 und 5.1 (geprueft mit dem Lua-5.0.3-Compiler). Im 1.12er Client schaltet sich `Compat_Forever.lua` selbst ab.
+Einzige Anpassung: die erste Zeile von `BananaBank.toc` im 1.12er Ordner auf `## Interface: 11200` setzen (oder im Addon-Menue
+"Load out of date AddOns" anhaken). Im Forever-Ordner bleibt `## Interface: 16001`.

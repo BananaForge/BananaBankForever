@@ -23,7 +23,7 @@ if not G.C_ChatInfo then
   return
 end
 
-BananaForever = { version = "0.2.6", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.2.7", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -429,22 +429,22 @@ local function dump(v, depth)
   for i = 1, math.min(n, 30) do parts[i] = tostring(keys[i]) .. "=" .. dump(v[keys[i]], (depth or 1) - 1) end
   return "{" .. table.concat(parts, ", ") .. (n > 30 and ", ..." or "") .. "}"
 end
-local function packed(...)
-  local t = { ... }
-  local n = select("#", ...)
+local function packed(t)
+  local maxn = 0
+  for k in pairs(t) do if type(k) == "number" and k > maxn then maxn = k end end
   local parts = {}
-  for i = 1, math.min(n, 16) do
+  for i = 1, math.min(maxn, 16) do
     local v = t[i]
     local d = type(v)
     if d == "table" then d = dump(v, 2) elseif d == "string" then d = '"' .. string.sub(v, 1, 40) .. '"' else d = tostring(v) end
     parts[i] = d
   end
-  return n .. " Werte: " .. table.concat(parts, " | ")
+  return maxn .. " Werte: " .. table.concat(parts, " | ")
 end
-local function call(name, ...)
+local function call(name, a, b)
   local f = G[name]
   if type(f) ~= "function" then return name .. ": fehlt" end
-  return name .. ": " .. packed(pcall(f, ...))
+  return name .. ": " .. packed({ pcall(f, a, b) })
 end
 local function enumList(e)
   if type(e) ~= "table" then return "fehlt" end
@@ -479,16 +479,16 @@ local function diagBank()
   for _, t in ipairs({ "Character", "Account", "Guild" }) do
     local tv = Enum and Enum.BankType and Enum.BankType[t]
     if tv ~= nil then
-      add(t .. " (" .. tostring(tv) .. "): CanViewBank " .. packed(pcall(C_Bank.CanViewBank, tv)))
-      add("   FetchNumPurchasedBankTabs " .. packed(pcall(C_Bank.FetchNumPurchasedBankTabs, tv)))
-      add("   FetchPurchasedBankTabIDs " .. packed(pcall(C_Bank.FetchPurchasedBankTabIDs, tv)))
-      add("   FetchPurchasedBankTabData " .. packed(pcall(C_Bank.FetchPurchasedBankTabData, tv)))
-      add("   FetchNextPurchasableBankTabData " .. packed(pcall(C_Bank.FetchNextPurchasableBankTabData, tv)))
-      add("   FetchMaxNumBankTabs " .. packed(pcall(C_Bank.FetchMaxNumBankTabs, tv)))
+      add(t .. " (" .. tostring(tv) .. "): CanViewBank " .. packed({ pcall(C_Bank.CanViewBank, tv) }))
+      add("   FetchNumPurchasedBankTabs " .. packed({ pcall(C_Bank.FetchNumPurchasedBankTabs, tv) }))
+      add("   FetchPurchasedBankTabIDs " .. packed({ pcall(C_Bank.FetchPurchasedBankTabIDs, tv) }))
+      add("   FetchPurchasedBankTabData " .. packed({ pcall(C_Bank.FetchPurchasedBankTabData, tv) }))
+      add("   FetchNextPurchasableBankTabData " .. packed({ pcall(C_Bank.FetchNextPurchasableBankTabData, tv) }))
+      add("   FetchMaxNumBankTabs " .. packed({ pcall(C_Bank.FetchMaxNumBankTabs, tv) }))
     end
   end
-  add("FetchViewableBankTypes " .. packed(pcall(C_Bank.FetchViewableBankTypes)))
-  add("CanUseBank(Character) " .. packed(pcall(C_Bank.CanUseBank, Enum and Enum.BankType and Enum.BankType.Character)))
+  add("FetchViewableBankTypes " .. packed({ pcall(C_Bank.FetchViewableBankTypes) }))
+  add("CanUseBank(Character) " .. packed({ pcall(C_Bank.CanUseBank, Enum and Enum.BankType and Enum.BankType.Character) }))
   add("")
   add("-- Item-Info (erster belegter Platz in Tasche 0) --")
   for slot = 1, 40 do
@@ -497,7 +497,7 @@ local function diagBank()
       add("Platz " .. slot .. ": " .. dump(info, 2))
       add("Link: " .. tostring(C_Container.GetContainerItemLink(0, slot)))
       local ok2, a, b, c = pcall(C_Item.GetItemInfo, info.itemID)
-      add("C_Item.GetItemInfo: " .. packed(pcall(C_Item.GetItemInfo, info.itemID)))
+      add("C_Item.GetItemInfo: " .. packed({ pcall(C_Item.GetItemInfo, info.itemID) }))
       -- Tooltip-Scan (Bindung): versteckter Tooltip lesen
       local okt, tip = pcall(origCreateFrame, "GameTooltip", "BBFETip", nil, "GameTooltipTemplate")
       if okt and tip then
@@ -531,7 +531,7 @@ local function diagMail()
     add("   " .. call("GetInboxHeaderInfo", i))
     for j = 1, 2 do add("   " .. call("GetInboxItem", i, j)) end
     add("   " .. call("GetInboxText", i))
-    add("   GetInboxItemLink(i,1): " .. packed(pcall(G.GetInboxItemLink, i, 1)))
+    add("   GetInboxItemLink(i,1): " .. packed({ pcall(G.GetInboxItemLink, i, 1) }))
   end
   add("")
   add("-- Senden (offene Anhangsplaetze) --")
