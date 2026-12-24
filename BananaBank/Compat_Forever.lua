@@ -56,7 +56,7 @@ if not G.C_ChatInfo then
   return
 end
 
-BananaForever = { version = "0.2.8", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.3.0", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -368,11 +368,17 @@ shim("CursorHasItem", function() return G.GetCursorInfo and G.GetCursorInfo() ==
 do
   local logEvents = { "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "MAIL_SEND_INFO_UPDATE",
     "UI_ERROR_MESSAGE", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
-    "TRADE_SHOW", "TRADE_CLOSED", "TRADE_ACCEPT_UPDATE", "UI_INFO_MESSAGE" }
+    "TRADE_SHOW", "TRADE_CLOSED", "TRADE_ACCEPT_UPDATE", "UI_INFO_MESSAGE",
+    "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "COMMODITY_SEARCH_RESULTS_UPDATED",
+    "ITEM_SEARCH_RESULTS_UPDATED", "REPLICATE_ITEM_LIST_UPDATE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY",
+    "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", "AUCTION_HOUSE_SHOW_ERROR", "OWNED_AUCTIONS_UPDATED" }
   local ef = origCreateFrame("Frame")
   for i = 1, table.getn(logEvents) do pcall(ef.RegisterEvent, ef, logEvents[i]) end
   ef:SetScript("OnEvent", function(self, ev, a1, a2, a3)
-    if ev == "UI_INFO_MESSAGE" then
+    if string.find(ev, "AUCTION", 1, true) or string.find(ev, "SEARCH_RESULTS", 1, true) or string.find(ev, "REPLICATE", 1, true) then
+      flog("EVENT " .. ev .. ": " .. tostring(a1) .. ", " .. tostring(a2))
+      if FE.ahTest then FE.ahTest(ev, a1) end
+    elseif ev == "UI_INFO_MESSAGE" then
       if G.BananaBank and G.BananaBank.trade then flog("EVENT UI_INFO_MESSAGE: " .. tostring(a1) .. " | " .. tostring(a2)) end
     elseif ev == "UI_ERROR_MESSAGE" then
       -- nur waehrend Post/Lieferung protokollieren, sonst fuellen Zauber-Meldungen ("Spell is not ready") das Protokoll
@@ -585,8 +591,59 @@ local function diagMail()
   return table.concat(o, "\n")
 end
 
+local function diagAH()
+  local o = { "== Auktionshaus-Diagnose " .. (date and date("%H:%M:%S") or "") .. " ==" }
+  local function add(x) o[table.getn(o) + 1] = x end
+  local A = G.C_AuctionHouse
+  add("AuctionHouseFrame: " .. tostring(G.AuctionHouseFrame ~= nil) .. "  sichtbar: " .. tostring(G.AuctionHouseFrame and G.AuctionHouseFrame:IsShown()) .. "   (am offenen Auktionshaus ausfuehren!)")
+  add("AuctionFrame (alt): " .. tostring(G.AuctionFrame ~= nil))
+  if not A then add("C_AuctionHouse fehlt") return table.concat(o, "\n") end
+  add("IsThrottledMessageSystemReady: " .. packed({ pcall(A.IsThrottledMessageSystemReady) }))
+  add("HasFullBrowseResults: " .. packed({ pcall(A.HasFullBrowseResults) }))
+  add("GetNumReplicateItems: " .. packed({ pcall(A.GetNumReplicateItems) }))
+  add("SupportsCopperValues: " .. packed({ pcall(A.SupportsCopperValues) }))
+  local key = A.MakeItemKey and A.MakeItemKey(3575)
+  add("MakeItemKey(3575): " .. dump(key, 2))
+  add("GetItemCommodityStatus(Eisenbarren): " .. packed({ pcall(A.GetItemCommodityStatus, key) }))
+  add("GetAvailablePostCount: " .. packed({ pcall(A.GetAvailablePostCount) }))
+  return table.concat(o, "\n")
+end
+
+-- /bbfe ahtest <ItemID>: wie ein Spieler nach dem Item suchen und die Ergebnisse ins Protokoll schreiben
+FE.ahWant = nil
+function FE.ahTest(ev, a1)
+  local A = G.C_AuctionHouse
+  local w = FE.ahWant
+  if not A or not w then return end
+  if ev == "COMMODITY_SEARCH_RESULTS_UPDATED" then
+    local n = A.GetNumCommoditySearchResults(w.id)
+    flog("Ergebnis (Massenware) id=" .. w.id .. ": " .. tostring(n) .. " Angebote")
+    for i = 1, math.min(tonumber(n) or 0, 5) do flog("   " .. i .. ": " .. dump(A.GetCommoditySearchResultInfo(w.id, i), 2)) end
+  elseif ev == "ITEM_SEARCH_RESULTS_UPDATED" then
+    local n = A.GetNumItemSearchResults(w.key)
+    flog("Ergebnis (Einzelitem) id=" .. w.id .. ": " .. tostring(n) .. " Angebote")
+    for i = 1, math.min(tonumber(n) or 0, 5) do flog("   " .. i .. ": " .. dump(A.GetItemSearchResultInfo(w.key, i), 2)) end
+  end
+end
+local function ahTest(id)
+  local A = G.C_AuctionHouse
+  if not A or not id then flog("ahtest: keine ID") return end
+  local key = A.MakeItemKey(id)
+  FE.ahWant = { id = id, key = key }
+  local okc, st = pcall(A.GetItemCommodityStatus, key)
+  flog("ahtest id=" .. id .. " Status Massenware/Einzel (2/1/0): " .. tostring(okc and st))
+  local ok, err = pcall(A.SendSearchQuery, key, {}, true)
+  flog("SendSearchQuery -> " .. tostring(ok) .. " " .. tostring(err))
+end
+
 G.SLASH_BBFE1 = "/bbfe"
 G.SlashCmdList["BBFE"] = function(msg)
+  if msg == "ah" then showText(diagAH()) return end
+  if string.sub(msg or "", 1, 6) == "ahtest" then
+    ahTest(tonumber(string.sub(msg, 8)))
+    DEFAULT_CHAT_FRAME:AddMessage("BananaForever: Suche gesendet, danach /bbfe fuer das Ergebnis")
+    return
+  end
   if msg == "bank" then showText(diagBank()) return end
   if msg == "mail" then showText(diagMail()) return end
   if msg == "clear" then FE.errors = {} FE.log = {} DEFAULT_CHAT_FRAME:AddMessage("BananaForever: Fehlerliste geleert") return end
