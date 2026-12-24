@@ -14,10 +14,10 @@
 -- Access via: BCRAFT_RecipeMaps[professionName][recipeName] = categoryName
 
 -- -------------------------
--- German → English Profession Name Mapping
+-- German -> English Profession Name Mapping
 -- -------------------------
 local ProfessionNameMap = {
-  -- German → English
+  -- German -> English
   ["Alchemie"] = "Alchemy",
   ["Alchimie"] = "Alchemy",
   ["Schmiedekunst"] = "Blacksmithing",
@@ -64,7 +64,7 @@ local ADDON_NAME = "BananaCraft"
 local DB_NAME = "BananaCraftDB"
 local PREFIX = "BCRAFT0"
 local DEBUG = false  -- Debug messages OFF by default (use /bc debug to enable)
-local ADDON_VERSION = "3.1.0"  -- keep in sync with the .toc "## Version:" line
+local ADDON_VERSION = "3.1.1"  -- keep in sync with the .toc "## Version:" line
 BCRAFT_VERSION = ADDON_VERSION
 
 -- /bc versioncheck state (see startHashSync section for PING/PONG, this is
@@ -777,11 +777,11 @@ local function scanCurrentTradeSkill()
     return false  -- Signal failure for retry
   end
 
-  -- IMPORTANT: Normalize profession name (German → English)
+  -- IMPORTANT: Normalize profession name (German -> English)
   local profNameOriginal = profName
   profName = normalizeProfessionName(profName)
   
-  debug("Scanne Beruf: " .. profNameOriginal .. " → " .. profName)
+  debug("Scanne Beruf: " .. profNameOriginal .. " -> " .. profName)
 
   -- FIXED: Check if this profession was already scanned THIS SESSION for THIS CHARACTER
   local myChar = playerName()
@@ -869,7 +869,7 @@ local function scanCurrentTradeSkill()
 
   db.guild[myKey()] = { updated = db.me.updated, profs = copyTable(db.me.profs) }
 
-  debug("Gescannt: |cff00ff00" .. profName .. "|r (" .. (rank or 0) .. "/" .. (maxRank or 0) .. ") — Rezepte: " .. tostring(tlen(recipes)))
+  debug("Gescannt: |cff00ff00" .. profName .. "|r (" .. (rank or 0) .. "/" .. (maxRank or 0) .. ") - Rezepte: " .. tostring(tlen(recipes)))
   
   -- SAFETY: If no recipes found, clear cache so we can try again
   if tlen(recipes) == 0 then
@@ -910,7 +910,7 @@ local function scanCurrentCraft()
   local profNameOriginal = profName
   profName = normalizeProfessionName(profName)
   
-  debug("Scanne Craft: " .. profNameOriginal .. " → " .. profName)
+  debug("Scanne Craft: " .. profNameOriginal .. " -> " .. profName)
 
   -- FIXED: Check if this craft profession was already scanned THIS SESSION for THIS CHARACTER
   local myChar = playerName()
@@ -990,7 +990,7 @@ local function scanCurrentCraft()
   db.me.updated = now()
   db.guild[myKey()] = { updated = db.me.updated, profs = copyTable(db.me.profs) }
 
-  debug("Gescannt: |cff00ff00" .. profName .. "|r (" .. (rank or 0) .. "/" .. (maxRank or 0) .. ") — Rezepte: " .. tostring(tlen(recipes)))
+  debug("Gescannt: |cff00ff00" .. profName .. "|r (" .. (rank or 0) .. "/" .. (maxRank or 0) .. ") - Rezepte: " .. tostring(tlen(recipes)))
   
   -- SAFETY: If no recipes found, clear cache so we can try again
   if tlen(recipes) == 0 then
@@ -1956,7 +1956,7 @@ local function handleAddonMessage(prefix, text, distrib, sender)
         }
         db.guild[player].updated = now()
 
-        debug("Empfangen: " .. player .. " — " .. prof .. " (" .. tlen(recipes) .. " Rezepte)")
+        debug("Empfangen: " .. player .. " - " .. prof .. " (" .. tlen(recipes) .. " Rezepte)")
 
         BCRAFT_UI_Refresh()
       end
@@ -2458,10 +2458,10 @@ function BCRAFT_UpdateRecipePopupContent(pop, data)
         local haveColor = ""
         
         if haveTotal >= needed then
-          status = " |cff00ff00✓|r"
+          status = " |cff00ff00OK|r"
           haveColor = "|cff00ff00"
         else
-          status = " |cffff0000✗|r"
+          status = " |cffff0000x|r"
           haveColor = "|cffff0000"
           local missingCount = needed - haveTotal
           table.insert(missing, missingCount .. "x " .. (r.name or "?"))
@@ -2481,7 +2481,7 @@ function BCRAFT_UpdateRecipePopupContent(pop, data)
   end
   
   -- NOW: Add crafter list at the bottom
-  infoText = infoText .. "\n|cffffff00━━━━━━━━━━━━━━━━━━━━━━|r\n"
+  infoText = infoText .. "\n|cffffff00----------------------|r\n"
   infoText = infoText .. "|cffffff00" .. (data.gather and BCRAFT_L.CAT_GATHERED_BY or BCRAFT_L.CAT_CRAFTED_BY) .. "|r\n\n"
   
   if data.crafters and tlen(data.crafters) > 0 then
@@ -2653,7 +2653,7 @@ local function exportToCSV()
     info:SetPoint("TOP", title, "BOTTOM", 0, -10)
     info:SetWidth(550)
     info:SetJustifyH("CENTER")
-    info:SetText("|cff00ff00Strg+A → Strg+C zum Kopieren!|r")
+    info:SetText("|cff00ff00Strg+A -> Strg+C zum Kopieren!|r")
     f.info = info
     
     -- ScrollFrame for EditBox
@@ -2694,12 +2694,12 @@ local function exportToCSV()
   -- Set CSV text
   BCRAFT_ExportFrame.editBox:SetText(csv)
   BCRAFT_ExportFrame.editBox:HighlightText()  -- Pre-select all
-  BCRAFT_ExportFrame.info:SetText(string.format("|cff00ff00%d Zeilen | %s|r\n|cffffff00Strg+A → Strg+C zum Kopieren!|r", lineCount, BCRAFT_CSV_Timestamp))
+  BCRAFT_ExportFrame.info:SetText(string.format("|cff00ff00%d Zeilen | %s|r\n|cffffff00Strg+A -> Strg+C zum Kopieren!|r", lineCount, BCRAFT_CSV_Timestamp))
   BCRAFT_ExportFrame:Show()
   
   debug("|cff00ff00CSV Export-Fenster geöffnet!|r")
-  debug("|cffffff00Strg+A|r → ganzen Text markieren")
-  debug("|cffffff00Strg+C|r → kopieren")
+  debug("|cffffff00Strg+A|r -> ganzen Text markieren")
+  debug("|cffffff00Strg+C|r -> kopieren")
   debug("Dann in Notepad einfügen und als .csv speichern!")
 end
 
