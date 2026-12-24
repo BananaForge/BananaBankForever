@@ -173,6 +173,8 @@ ev:SetScript("OnEvent", function()
 
   elseif event == "TRADE_SHOW" then
     BB:TradeShow()
+    BB:TradeAuto()
+    if BB.UI then BB.UI:Refresh() end
 
   elseif event == "TRADE_ACCEPT_UPDATE" or event == "TRADE_TARGET_ITEM_CHANGED"
       or event == "TRADE_PLAYER_ITEM_CHANGED" or event == "TRADE_MONEY_CHANGED" then
@@ -331,6 +333,11 @@ SlashCmdList["BANANABANK"] = function(msg)
       end
     end
     BB:Print("reject: " .. n .. " Anfrage(n) abgelehnt")
+  elseif cmd == "deliver" or cmd == "lieferung" then
+    -- /bb deliver mail|trade : Lieferweg fuer Anfragen (Post oder Handel)
+    if restLower == "trade" or restLower == "handel" then BB:SetDeliverMode("trade")
+    elseif restLower == "mail" or restLower == "post" then BB:SetDeliverMode("mail") end
+    BB:Print("deliver: " .. BB:DeliverMode())
   elseif cmd == "mailconfirm" then
     -- Forever: Abfrage "Really send X these items?" beim Versand durch das Addon automatisch bestaetigen
     if restLower == "off" then BananaBankDB.mailConfirm = false elseif restLower == "on" then BananaBankDB.mailConfirm = nil end

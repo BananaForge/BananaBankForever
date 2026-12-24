@@ -161,7 +161,7 @@ function UI:LotsePrimary()
   elseif step == 2 then
     BB:FetchFor(r)
   elseif step == 3 then
-    BB:SendNextMail()
+    if BB:DeliverMode() == "trade" then BB:TradeStep() else BB:SendNextMail() end
   elseif step == 4 then
     local here = BB:LotseQueue()
     local more = false
@@ -333,6 +333,10 @@ function UI:BuildLotse()
     UI:Refresh()
   end, "ok")
   f.bOv = self:Button(f, 72, 18, "LO_OVERVIEW", function() UI:OpenSendOverview() end, "flat")
+  -- Lieferweg: Post oder Handel
+  f.bWay = self:Button(f, 100, 18, "", function()
+    BB:SetDeliverMode(BB:DeliverMode() == "trade" and "mail" or "trade")
+  end, "flat")
 
   f.chk = self:Check(f, "LO_AUTO_MAIL", function() return BananaBankDB.auto end, function(v) BananaBankDB.auto = v end)
   f.chk:SetWidth(W - 20)
@@ -479,7 +483,7 @@ end
 
 local function showOnly(f, list)
   local all = { f.t1, f.t2, f.cl1, f.cv1, f.cl2, f.cv2, f.bar, f.b1, f.b2, f.b3, f.b4, f.chk, f.chk2, f.foot,
-    f.mini, f.miniBtn, f.qfoot, f.bAll, f.bOv }
+    f.mini, f.miniBtn, f.qfoot, f.bAll, f.bOv, f.bWay }
   for i = 1, getn(all) do all[i]:Hide() end
   for i = 1, getn(list) do list[i]:Show() end
 end
@@ -712,12 +716,62 @@ function UI:RefreshLotse()
     f.b2:SetOn(not BB.job)
     f.chk2:ClearAllPoints()
     f.chk2:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -168)
+    f.chk2:SetWidth(112)
+    f.bWay:ClearAllPoints()
+    f.bWay:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -168)
+    setBtnText(f.bWay, BB:DeliverMode() == "trade" and T("LO_WAY_TRADE") or T("LO_WAY_MAIL"))
+    f.bWay:Show()
     f.chk2.Update()
     return
   end
 
   if step == 3 then
     local p = BB.prep
+    if BB:DeliverMode() == "trade" and p and p.slots[p.idx] then
+      -- Handel-Modus: Empfaenger anbieten, Stapel einlegen, im Handel annehmen
+      showOnly(f, { f.t1, f.t2, f.cl1, f.cv1, f.b2, f.bWay })
+      place(f.t1, f, -64)
+      f.t1:SetText(string.format(T("LO_TRADE_T"), p.idx, getn(p.slots), p.r.p))
+      local names, price, n = {}, 0, 0
+      for k = p.idx, getn(p.slots) do
+        if n >= 6 then break end
+        local e = p.slots[k]
+        if not e.done then
+          table.insert(names, BB:ColoredName(e.id) .. " x" .. e.c)
+          price = price + (BB:MailCod(e, p.r) or 0)
+          n = n + 1
+        end
+      end
+      local partnerOpen = BB.trade and BB.trade.p == p.r.p
+      local state = partnerOpen and T("LO_TRADE_OPEN") or T("LO_TRADE_CLOSED")
+      f.t2:SetText(table.concat(names, ", ") .. "\n" .. state)
+      f.t2:SetHeight(40)
+      place(f.t2, f, -80)
+      place(f.cl1, f, -126)
+      f.cl1:SetText(T("LO_TRADE_PRICE"))
+      f.cv1:ClearAllPoints()
+      f.cv1:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -125)
+      f.cv1:SetText(price > 0 and BB.Money(price) or T("LO_NONE"))
+      f.b2:ClearAllPoints()
+      f.b2:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -142)
+      f.b2:SetWidth(W - 20)
+      local placed = BB.tradePlan and BB.tradePlan.placed
+      if placed then
+        setBtnText(f.b2, T("LO_TRADE_WAIT"))
+        f.b2:SetOn(false)
+      elseif partnerOpen then
+        setBtnText(f.b2, T("LO_TRADE_PLACE"))
+        f.b2:SetOn(true)
+      else
+        setBtnText(f.b2, T("LO_TRADE_OFFER"))
+        f.b2:SetOn(true)
+      end
+      f.bWay:ClearAllPoints()
+      f.bWay:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -168)
+      setBtnText(f.bWay, T("LO_WAY_TRADE"))
+      self:LotseLive()
+      return
+    end
     showOnly(f, { f.t1, f.t2, f.cl1, f.cv1, f.cl2, f.cv2, f.b2, f.chk })
     place(f.t1, f, -64)
     local e = p and p.slots[p.idx]

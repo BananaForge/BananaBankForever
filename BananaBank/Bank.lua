@@ -1927,6 +1927,144 @@ function BB:TradeCredit(player, id, count)
   return nil
 end
 
+-- ------------------------------------------------------------
+-- Lieferung per Handel (statt Post): Handel anbieten, Stapel einlegen, nach "Handel abgeschlossen" buchen
+-- ------------------------------------------------------------
+function BB:DeliverMode()
+  return (BananaBankDB.deliver == "trade") and "trade" or "mail"
+end
+
+function BB:SetDeliverMode(m)
+  BananaBankDB.deliver = (m == "trade") and "trade" or nil
+  if self.UI then self.UI:Refresh() end
+end
+
+-- den Handel mit dem Empfaenger anbieten (Ziel anvisieren, dann Handel anbieten)
+function BB:TradeOffer(name)
+  if not name or name == "" then return end
+  if self.trade then
+    self:Print(self.T("TR_ALREADY"))
+    return
+  end
+  if TargetByName then pcall(TargetByName, name, true) end
+  local tgt = UnitName("target")
+  if tgt ~= name then
+    BBFLog("TradeOffer: " .. name .. " nicht anvisierbar (Ziel=" .. tostring(tgt) .. ")")
+    self:Print("|cffff4040" .. string.format(self.T("TR_TARGET_FAIL"), name) .. "|r")
+    return
+  end
+  local ok, err = pcall(InitiateTrade, "target")
+  BBFLog("TradeOffer " .. name .. " -> " .. tostring(ok) .. " " .. tostring(err))
+  self:Print(string.format(self.T("TR_OFFERED"), name))
+end
+
+-- die naechsten Stapel der Lieferung (bis zu 6) in das Handelsfenster legen
+function BB:TradePlace()
+  local p, tr = self.prep, self.trade
+  if not p or not p.r then return end
+  if not tr or tr.p ~= p.r.p then
+    self:Print(string.format(self.T("TR_PARTNER"), p.r.p))
+    return
+  end
+  if self.tradePlan and self.tradePlan.placed then return end
+  if not ClickTradeButton then return end
+  if CursorHasItem() then ClearCursor() end
+  local entries, cod = {}, 0
+  local ts = 1
+  for k = p.idx, getn(p.slots) do
+    if ts > 6 then break end
+    local e = p.slots[k]
+    if not e.done then
+      local lid = BB.ParseLink(GetContainerItemLink(e.bag, e.slot))
+      local _, count = GetContainerItemInfo(e.bag, e.slot)
+      if lid ~= e.id or count ~= e.c then
+        BBFLog("TradePlace: Stapel " .. e.bag .. ":" .. e.slot .. " hat sich veraendert")
+        break
+      end
+      PickupContainerItem(e.bag, e.slot)
+      if not CursorHasItem() then break end
+      ClickTradeButton(ts)
+      if CursorHasItem() then ClearCursor() break end
+      e.cod = self:MailCod(e, p.r)
+      cod = cod + e.cod
+      table.insert(entries, { k = k, e = e })
+      ts = ts + 1
+    end
+  end
+  if getn(entries) == 0 then
+    self:Print("|cffff4040" .. self.T("ERR_SLOT_CHANGED") .. "|r")
+    return
+  end
+  self.tradePlan = { r = p.r, entries = entries, cod = cod, placed = true }
+  BBFLog("TradePlace: " .. getn(entries) .. " Stapel fuer " .. tostring(p.r.p) .. ", Preis " .. tostring(cod))
+  self:Print(string.format(self.T("TR_PLACED"), getn(entries), BB.Money(cod)))
+  if self.UI then self.UI:Refresh() end
+end
+
+-- Knopf der Lotsen-Anzeige im Handel-Modus
+function BB:TradeStep()
+  local p = self.prep
+  if not p or not p.r then return end
+  if self.trade and self.trade.p == p.r.p then self:TradePlace() else self:TradeOffer(p.r.p) end
+end
+
+-- nach "Handel abgeschlossen": was aus den Taschen verschwunden ist, gilt als geliefert
+function BB:TradeDeliverCommit(plan, tr)
+  local r = plan.r
+  r.sent = r.sent or {}
+  local delivered, price = 0, 0
+  for i = 1, getn(plan.entries) do
+    local e = plan.entries[i].e
+    local link = GetContainerItemLink(e.bag, e.slot)
+    local gone = (not link) or BB.ParseLink(link) ~= e.id
+    if gone and not e.done then
+      e.done = true
+      r.sent[e.id] = (r.sent[e.id] or 0) + e.c
+      local name, q = self:ItemInfo(e.id)
+      self:AddLedger({ k = "out", p = r.p, i = e.id, n = name, c = e.c, q = q, m = e.cod or 0, code = r.id })
+      delivered = delivered + 1
+      price = price + (e.cod or 0)
+    end
+  end
+  BBFLog("TradeDeliverCommit: " .. delivered .. " von " .. getn(plan.entries) .. " Stapeln geliefert, Preis " .. price .. ", Gold im Handel " .. tostring(tr.min))
+  r.u = time()
+  if tr.min > 0 then self:AddLedger({ k = "cod", p = r.p, m = tr.min }) end
+  if delivered == 0 then
+    self:Print("|cffff9a2e" .. self.T("TR_NONE") .. "|r")
+    if self.UI then self.UI:Refresh() end
+    return
+  end
+  self:Print(string.format(self.T("TR_DONE"), delivered, BB.Money(tr.min)))
+  if tr.min < price then
+    self:Print("|cffff9a2e" .. string.format(self.T("TR_MONEY_SHORT"), BB.Money(price - tr.min), BB.Money(price), BB.Money(tr.min)) .. "|r")
+  end
+  -- Fortschritt der Lieferung: erster nicht gelieferter Stapel; alles geliefert = fertig (wie nach dem letzten Brief)
+  local p = self.prep
+  if p and p.r == r then
+    local idx = getn(p.slots) + 1
+    for k = 1, getn(p.slots) do
+      if not p.slots[k].done then idx = k break end
+    end
+    p.idx = idx
+    if idx > getn(p.slots) then
+      self:MailDone()
+    elseif BananaBankDB.auto then
+      self:After(1.0, function() BB:TradeAuto() end, "tradeauto")
+    end
+  end
+  self:ScheduleSnapshot(3)
+  if self.UI then self.UI:Refresh() end
+end
+
+-- im Handel-Modus mit "Automatisch weiter": sobald das Handelsfenster mit dem Empfaenger offen ist, Stapel einlegen
+function BB:TradeAuto()
+  local p, tr = self.prep, self.trade
+  if self:DeliverMode() ~= "trade" or not BananaBankDB.auto then return end
+  if not p or not p.r or not tr or tr.p ~= p.r.p then return end
+  if self.tradePlan and self.tradePlan.placed then return end
+  self:After(0.8, function() BB:TradePlace() end, "tradeplace")
+end
+
 function BB:TradeCommit()
   local tr = self.trade
   self.trade = nil
@@ -1937,6 +2075,13 @@ function BB:TradeCommit()
   for i = 1, getn(tr.tin) do
     local it = tr.tin[i]
     self:BookDonation(tr.p, it.n, it.c, it.q, self:IdByName(it.n), it.t)
+  end
+  -- eingelegte Lieferung (Handel-Modus): ueber den Plan buchen, das Gold ist die Zahlung
+  local plan = self.tradePlan
+  if plan and plan.placed and plan.r.p == tr.p then
+    self.tradePlan = nil
+    self:After(1.0, function() BB:TradeDeliverCommit(plan, tr) end, "tradedeliver")
+    return
   end
   local touched = {}
   for i = 1, getn(tr.tout) do
@@ -1967,9 +2112,20 @@ end
 
 function BB:TradeClosed()
   local tok = self.trade
+  local plan = self.tradePlan
   self:After(3, function()
     if BB.trade == tok then BB.trade = nil end
   end, "tradeclear")
+  -- abgebrochener Handel: der eingelegte Plan gilt nicht mehr (nach "Handel abgeschlossen" ist er schon verbraucht)
+  if plan then
+    self:After(4, function()
+      if BB.tradePlan == plan then
+        BB.tradePlan = nil
+        if BB.UI then BB.UI:Refresh() end
+      end
+    end, "tradeplanclear")
+  end
+  if self.UI then self.UI:Refresh() end
 end
 
 -- ------------------------------------------------------------
