@@ -168,8 +168,9 @@ local function postOneForever(entry)
   local A = C_AuctionHouse
   if not A or not ItemLocation then BBFLog("AH-Helfer: C_AuctionHouse/ItemLocation fehlt") return nil end
   local bag, slot = findInBags(entry.id)
-  if not bag then return false end
+  if not bag then BBFLog("AH einstellen id=" .. tostring(entry.id) .. ": nicht in den Taschen 0-4 gefunden (oder gesperrt)") return false end
   local loc = ItemLocation:CreateFromBagAndSlot(bag, slot)
+  BBFLog("AH einstellen id=" .. tostring(entry.id) .. ": Tasche " .. bag .. " Platz " .. slot)
   local key = A.MakeItemKey(entry.id)
   local okInfo, info = pcall(A.GetItemKeyInfo, key)
   local commodity = okInfo and type(info) == "table" and info.isCommodity
