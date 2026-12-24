@@ -129,6 +129,8 @@ wf:SetScript("OnEvent", function(self, ev, a1, a2)
       watch.pending = nil
       watch.last = "Beitrag ist im Kanal angekommen (" .. (p.manual and "Klick" or "automatisch") .. ")"
       flog(watch.last)
+      local BGs = G.BananaGuild
+      if BGs and BGs.Print then BGs.Print(BGs.T("fe_post_sent")) end
       if not p.manual and G.BananaGuild and G.BananaGuild.db then G.BananaGuild.db.foreverClickPost = nil end
     end
   else
@@ -164,7 +166,6 @@ wf:SetScript("OnUpdate", function(self, elapsed)
     flog(watch.last)
     if BG and BG.db then
       BG.db.foreverClickPost = "hook"
-      if BG.Print then BG.Print(BG.T("fe_post_blocked")) end
       if R and R.ClickPost then
         local id, n, inst = R.PickChannel()
         if id then R.ClickPost(p.msg, id, inst) end
