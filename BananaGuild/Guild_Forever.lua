@@ -103,6 +103,63 @@ do
   end
 end
 
+
+-- ---------------------------------------------------------------- Kanal-Beitraege pruefen (Gildensuche)
+-- Der Forever-Client laesst Beitraege in oeffentliche Kanaele (/4, /5 ...) nur durch, wenn sie von einem Mausklick/Tastendruck
+-- kommen; ein Zeitgeber darf sie nicht senden (das Senden "klappt", die Nachricht kommt aber nie an). Darum: nach jedem Beitrag
+-- schauen, ob er im Kanal erscheint. Kommt ein AUTOMATISCHER Beitrag nicht an, merkt sich BananaGuild das (db.foreverClickPost)
+-- und zeigt ab dann statt des Sendens ein Fenster mit dem Text: ein Klick auf "Jetzt posten" sendet ihn.
+local watch = { pending = nil, last = "noch kein Beitrag geprueft" }
+G.BBPostWatch = watch
+local function shortName(n) return n and string.gsub(n, "%-.*$", "") or "" end
+
+function watch.Start(msg, manual)
+  watch.pending = { msg = msg, t = GetTime(), manual = manual }
+  flog("Beitrag gesendet, warte auf Echo im Kanal (" .. (manual and "Klick" or "automatisch") .. "): " .. string.sub(msg, 1, 60))
+end
+
+local wf = G.BBCreateFrame("Frame", "BananaGuildForeverWatch")
+local function reg(ev) pcall(wf.RegisterEvent, wf, ev) end
+reg("CHAT_MSG_CHANNEL") reg("UI_ERROR_MESSAGE") reg("ADDON_ACTION_FORBIDDEN") reg("ADDON_ACTION_BLOCKED")
+wf:SetScript("OnEvent", function(self, ev, a1, a2)
+  local p = watch.pending
+  if not p then return end
+  if ev == "CHAT_MSG_CHANNEL" then
+    if shortName(a2) == G.UnitName("player") and a1 and string.sub(a1, 1, 40) == string.sub(p.msg, 1, 40) then
+      watch.pending = nil
+      watch.last = "Beitrag ist im Kanal angekommen (" .. (p.manual and "Klick" or "automatisch") .. ")"
+      flog(watch.last)
+      if not p.manual and G.BananaGuild and G.BananaGuild.db then G.BananaGuild.db.foreverClickPost = nil end
+    end
+  else
+    flog("EVENT " .. ev .. ": " .. tostring(a1) .. " | " .. tostring(a2))
+  end
+end)
+local acc = 0
+wf:SetScript("OnUpdate", function(self, elapsed)
+  local p = watch.pending
+  if not p then return end
+  if GetTime() - p.t < 5 then return end
+  watch.pending = nil
+  local BG = G.BananaGuild
+  if p.manual then
+    watch.last = "Beitrag per KLICK nicht im Kanal angekommen: Kanal beigetreten? Text zu lang?"
+    flog(watch.last)
+    if BG and BG.Print then BG.Print(BG.T("fe_post_missing")) end
+  else
+    watch.last = "automatischer Beitrag nicht angekommen: ab jetzt Klick-Modus"
+    flog(watch.last)
+    if BG and BG.db then
+      BG.db.foreverClickPost = true
+      if BG.Print then BG.Print(BG.T("fe_post_blocked")) end
+      if BG.Recruit and BG.Recruit.ClickPost then
+        local id, n, inst = BG.Recruit.PickChannel()
+        if id then BG.Recruit.ClickPost(p.msg, id, inst) end
+      end
+    end
+  end
+end)
+
 -- ---------------------------------------------------------------- Diagnose: /bgfe
 local win, edit
 local function showText(text)
@@ -198,6 +255,10 @@ local function report()
     add("C_GuildInfo: " .. table.concat(keys, ", "))
   end
   add("")
+  add("-- Gildensuche (Kanal-Beitraege) --")
+  add("Klick-Modus (automatische Beitraege gesperrt): " .. tostring(G.BananaGuild and G.BananaGuild.db and G.BananaGuild.db.foreverClickPost))
+  add("letzte Pruefung: " .. tostring(watch.last))
+  add("")
   add("-- Addon-Nachrichten --")
   if G.C_ChatInfo and G.C_ChatInfo.IsAddonMessagePrefixRegistered then
     add("Prefix BGLD registriert: " .. packed({ pcall(G.C_ChatInfo.IsAddonMessagePrefixRegistered, "BGLD") }))
@@ -209,6 +270,12 @@ end
 
 G.SLASH_BGFE1 = "/bgfe"
 G.SlashCmdList["BGFE"] = function(msg)
+  if msg == "auto" then
+    -- automatische Beitraege wieder versuchen (Klick-Modus aus)
+    if G.BananaGuild and G.BananaGuild.db then G.BananaGuild.db.foreverClickPost = nil end
+    DEFAULT_CHAT_FRAME:AddMessage("BananaGuild: Klick-Modus aus, der naechste Beitrag wird wieder automatisch gesendet und geprueft")
+    return
+  end
   showText(report())
 end
 flog("Guild_Forever.lua geladen")

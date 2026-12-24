@@ -71,4 +71,7 @@ Arbeite auf einem eigenen Branch/Repo, nie auf dem 1.12-Hauptrepo. Antworte auf 
 - Gruppe: `GetNumRaidMembers`/`GetNumPartyMembers` fehlen (`IsInRaid`, `GetNumGroupMembers`, `GetNumSubgroupMembers`), `GetRaidRosterInfo` gibt es.
 - Addon-Liste: `GetNumAddOns`/`GetAddOnInfo` jetzt unter `C_AddOns`.
 - Welche Gilden-Funktionen (Befoerdern, Degradieren, Entfernen, Notiz, Rechte `CanGuild*`) es in Forever noch gibt, steht in der Ausgabe von `/bgfe` (BananaGuild).
+- Beitraege in oeffentliche Kanaele (`SendChatMessage(msg, "CHANNEL", nil, id)`): von einem Zeitgeber gesendet kommt die Nachricht im Forever-Client nicht an, obwohl der Aufruf keinen Fehler wirft
+  (Beobachtung bei BananaGuild: "Gesendet: 2 Posts", im Kanal nichts). Annahme: nur Klick/Tastendruck (Hardware-Ereignis) darf in oeffentliche Kanaele senden. Immer das Echo
+  (`CHAT_MSG_CHANNEL` vom eigenen Namen) pruefen und sonst auf Klick-Modus ausweichen. Gilden-/Fluesterchat und Addon-Nachrichten sind davon nicht betroffen.
 

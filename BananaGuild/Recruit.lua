@@ -368,6 +368,28 @@ function Recruit.PostText()
 	return BG.Fill(line, {})
 end
 
+-- Forever: der Beitrag wartet in einem Fenster auf einen Klick (nur ein Klick darf in einen oeffentlichen Kanal senden)
+function Recruit.ClickPost(msg, id, inst)
+	BG.Popup.Push({
+		type = "recruitpost", key = "recruitpost", defer = false, big = true,
+		title = BG.T("fe_click_title"),
+		body = msg,
+		buttons = {
+			{ text = BG.T("fe_click_post"), tip = msg, fn = function()
+				if BG.SendChat(msg, "CHANNEL", id) then
+					Recruit.lastPost = time()
+					Recruit.posts = Recruit.posts + 1
+					BG.db.stats.posts = BG.db.stats.posts + 1
+					Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
+					if BBPostWatch then BBPostWatch.Start(msg, true) end
+				end
+			end },
+			{ text = BG.T("fe_click_later"), fn = function() end },
+		},
+	})
+	return true
+end
+
 function Recruit.PostNow()
 	local id, n, inst = Recruit.PickChannel()
 	if not id then
@@ -377,11 +399,15 @@ function Recruit.PostNow()
 	end
 	local msg = Recruit.PostText()
 	if not msg then Recruit.lastChannelText = BG.T("rec_nomsg") return false end
+	if BB_FOREVER and BG.db.foreverClickPost and not Recruit.manualPost then
+		return Recruit.ClickPost(msg, id, inst)
+	end
 	if BG.SendChat(msg, "CHANNEL", id) then
 		Recruit.lastPost = time()
 		Recruit.posts = Recruit.posts + 1
 		BG.db.stats.posts = BG.db.stats.posts + 1
 		Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
+		if BB_FOREVER and BBPostWatch then BBPostWatch.Start(msg, Recruit.manualPost) end
 		return true
 	end
 	return false

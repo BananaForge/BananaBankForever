@@ -79,6 +79,11 @@ Was angepasst ist:
 * Keine Blizzard-Funktion wird ersetzt: Einladen wird per `hooksecurefunc` mitgelesen, der Welt-Ping-Filter laeuft ueber
   `ChatFrame_AddMessageEventFilter`, der Rechtsklick-Eintrag "In Gilde einladen" ueber `Menu.ModifyMenu`.
 * Minimap-Knopf mit den Massen des Forever-Clients.
+* **Gildensuche (Beitraege in /4, /5 ...):** Verdacht (aus einem Test): der Forever-Client laesst Beitraege in oeffentliche Kanaele nur durch, wenn ein Klick sie ausloest,
+  ein Zeitgeber kann sie senden, die Nachricht kommt aber nie an. `Guild_Forever.lua` prueft darum nach jedem Beitrag, ob er im Kanal erscheint
+  (Echo als `CHAT_MSG_CHANNEL`). Kommt ein automatischer Beitrag nicht an, schaltet BananaGuild in den **Klick-Modus** (`db.foreverClickPost`): statt zu senden
+  erscheint ein Fenster mit dem Text, ein Klick auf "Jetzt posten" sendet ihn. Der Knopf "Jetzt einmal posten" sendet direkt (ist ein Klick).
+  `/bgfe` zeigt das Ergebnis der letzten Pruefung, `/bgfe auto` probiert das automatische Senden wieder.
 * Im Kampf/bei Bossen "geheime" Chat-Werte werden uebersprungen (macht `Compat_Forever.lua` fuer alle Ereignisse).
 
 Nicht in Forever nutzbar: der Reiter "Raids & Teilnehmer" und der Raider Check zaehlen Raids aus dem **BananaLoot**-Verlauf, BananaLoot gibt es nur im 1.12er Client.

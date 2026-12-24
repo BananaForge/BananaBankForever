@@ -456,7 +456,9 @@ local function BuildRecruit(p)
 		function(v) db.recruit.skipCombat = v end)
 	local now = MakeButton(p, NextName("Btn"), "btn_postnow", 190, 22, function()
 		if not BG.db.features.recruit then BG.Print(BG.T("feature_off")) return end
+		BG.Recruit.manualPost = true
 		BG.Recruit.PostNow()
+		BG.Recruit.manualPost = nil
 	end)
 	now:SetPoint("TOPLEFT", p, "TOPLEFT", 400, -128)
 	Tooltip(now, "tip_postnow")

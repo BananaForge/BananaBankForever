@@ -113,6 +113,69 @@ patch("Recruit.lua",
 	local p = db.prospects[author]""")
 
 
+
+# Recruit: in Forever kommen Kanal-Beitraege nur durch, wenn sie von einem Klick ausgeloest werden (Guild_Forever.lua prueft das)
+patch("Recruit.lua",
+"""function Recruit.PostNow()
+	local id, n, inst = Recruit.PickChannel()""",
+"""-- Forever: der Beitrag wartet in einem Fenster auf einen Klick (nur ein Klick darf in einen oeffentlichen Kanal senden)
+function Recruit.ClickPost(msg, id, inst)
+	BG.Popup.Push({
+		type = "recruitpost", key = "recruitpost", defer = false, big = true,
+		title = BG.T("fe_click_title"),
+		body = msg,
+		buttons = {
+			{ text = BG.T("fe_click_post"), tip = msg, fn = function()
+				if BG.SendChat(msg, "CHANNEL", id) then
+					Recruit.lastPost = time()
+					Recruit.posts = Recruit.posts + 1
+					BG.db.stats.posts = BG.db.stats.posts + 1
+					Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
+					if BBPostWatch then BBPostWatch.Start(msg, true) end
+				end
+			end },
+			{ text = BG.T("fe_click_later"), fn = function() end },
+		},
+	})
+	return true
+end
+
+function Recruit.PostNow()
+	local id, n, inst = Recruit.PickChannel()""")
+patch("Recruit.lua",
+"""	if BG.SendChat(msg, "CHANNEL", id) then
+		Recruit.lastPost = time()
+		Recruit.posts = Recruit.posts + 1
+		BG.db.stats.posts = BG.db.stats.posts + 1
+		Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
+		return true
+	end
+	return false
+end""",
+"""	if BB_FOREVER and BG.db.foreverClickPost and not Recruit.manualPost then
+		return Recruit.ClickPost(msg, id, inst)
+	end
+	if BG.SendChat(msg, "CHANNEL", id) then
+		Recruit.lastPost = time()
+		Recruit.posts = Recruit.posts + 1
+		BG.db.stats.posts = BG.db.stats.posts + 1
+		Recruit.lastChannelText = "/" .. id .. (inst and (" (" .. BG.T("rec_instance") .. ")") or "")
+		if BB_FOREVER and BBPostWatch then BBPostWatch.Start(msg, Recruit.manualPost) end
+		return true
+	end
+	return false
+end""")
+
+
+# UI: der Knopf "Jetzt einmal posten" ist ein Klick: darf direkt in den Kanal senden
+patch("UI.lua",
+"""		BG.Recruit.PostNow()
+	end)""",
+"""		BG.Recruit.manualPost = true
+		BG.Recruit.PostNow()
+		BG.Recruit.manualPost = nil
+	end)""")
+
 # SelfTest: der Eintrag im Rechtsklick-Menue wird in Forever ueber Menu.ModifyMenu gesetzt (nicht ueber UnitPopupButtons)
 patch("SelfTest.lua",
 """	-- 11. chat menu
@@ -186,6 +249,23 @@ patch("BananaPresence.lua",
 	end)
 elseif ChatFrame_OnEvent and not P.hooked then""")
 
+# Texte, die nur die Forever-Fassung braucht: werden ans Ende von Locale.lua gehaengt
+APPEND = {
+    "Locale.lua": """
+-- Forever: Gildensuche per Klick
+de.fe_click_title = "Gildensuche: Beitrag posten"
+en.fe_click_title = "Guild search: post message"
+de.fe_click_post = "Jetzt posten"
+en.fe_click_post = "Post now"
+de.fe_click_later = "Später"
+en.fe_click_later = "Later"
+de.fe_post_blocked = "Der Client hat den automatischen Beitrag nicht in den Kanal gelassen (nur ein Klick darf das). Ab jetzt erscheint zu jedem Beitrag ein Fenster, ein Klick auf \\"Jetzt posten\\" sendet ihn. /bgfe auto probiert das automatische Senden wieder."
+en.fe_post_blocked = "The client did not let the automatic post into the channel (only a click may). From now on a window appears for every post, a click on \\"Post now\\" sends it. /bgfe auto tries automatic posting again."
+de.fe_post_missing = "Der Beitrag ist auch per Klick nicht im Kanal angekommen. Bist du im Kanal? /bgfe zeigt das Protokoll."
+en.fe_post_missing = "The post did not reach the channel even with a click. Are you in the channel? /bgfe shows the log."
+""",
+}
+
 # ---------------------------------------------------------------- Zieldatei der .toc
 TOC_HEAD = """## Interface: 16001
 ## Title: |cffffd100BananaGuild|r |cff9999ff- Gildenmanager|r |cff66ccff(Forever)|r
@@ -216,6 +296,7 @@ def main():
                 problems.append("%s: Patch passt %d mal (erwartet 1): %r" % (f, n, old[:70]))
                 continue
             text = text.replace(old, new, 1)
+        text += APPEND.get(f, "")
         open(os.path.join(OUT, f), "w", encoding="utf-8", newline="\n").write(text)
         done.append(f)
     for fname in PATCHES:
