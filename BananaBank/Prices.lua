@@ -306,7 +306,7 @@ local function armTimeout()
 end
 
 -- Forever (C_AuctionHouse): wie das Blizzard-Fenster erst per Name suchen, dann die Angebote des Items abfragen.
-local BROWSE_SORTS = { { sortOrder = 0, reverseSort = false }, { sortOrder = 1, reverseSort = false } }
+local BROWSE_SORTS = { { sortOrder = 0, reverseSort = false } }
 local SEARCH_SORTS = { { sortOrder = 4, reverseSort = false }, { sortOrder = 3, reverseSort = false } }
 local function foreverBrowse(self, s, id)
   local A = C_AuctionHouse
@@ -319,13 +319,14 @@ local function foreverBrowse(self, s, id)
   s.phase = "browse"
   s.hits = {}
   s.more = 0
+  s.nameRetry = 0
   s.minPrice = nil
-  local ok, err = pcall(A.SendBrowseQuery, { searchString = name, sorts = BROWSE_SORTS, minLevel = 1, maxLevel = 60,
-    filters = { 6, 7, 8, 9, 10, 11, 12 } })
+  -- diese Form hat im Test Treffer geliefert (Stufen- und Qualitaetsfilter des Fensters liessen Treffer verschwinden)
+  local ok, err = pcall(A.SendBrowseQuery, { searchString = name, sorts = BROWSE_SORTS, filters = {}, itemClassFilters = {} })
   BBFLog("AH Namenssuche '" .. tostring(name) .. "' -> " .. tostring(ok) .. " " .. tostring(err))
   if not s.loggedQuery then
     s.loggedQuery = true
-    BBFLog("AH Abfrage-Aufbau: Stufe 1-60, Filter 6-12, Sortierung Preis/Name, itemClassFilters nicht gesetzt")
+    BBFLog("AH Abfrage-Aufbau: ohne Stufen- und Filtereinschraenkung, Sortierung nach Preis")
   end
   if not ok then
     s.waiting = nil
@@ -372,14 +373,29 @@ function BB:OnAHResult(ev, a1)
       end
     end
     if not best and ok and type(r) == "table" then
-      -- gleicher Name, andere ID? (nur zur Sicherheit; der Preis wird trotzdem unter unserer ID gespeichert)
+      -- gleicher Name, andere ID im Auktionshaus? Der Preis wird trotzdem unter unserer ID gespeichert.
+      -- Die Item-Daten kommen asynchron: beim ersten Mal anfordern und kurz spaeter noch einmal lesen.
       local want = string.lower(self:ItemInfo(id) or "")
-      for i = 1, getn(r) do
+      local missing = false
+      for i = 1, math.min(getn(r), 12) do
         local e = r[i]
-        if e and e.itemKey and e.minPrice and e.minPrice > 0 and want ~= "" then
+        if e and e.itemKey and e.itemKey.itemID and e.minPrice and e.minPrice > 0 and want ~= "" then
+          local nm
           local okI, ki = pcall(A.GetItemKeyInfo, e.itemKey)
-          if okI and type(ki) == "table" and ki.itemName and string.lower(ki.itemName) == want and (not best or e.minPrice < best.minPrice) then best = e end
+          if okI and type(ki) == "table" then nm = ki.itemName end
+          if not nm and C_Item and C_Item.GetItemNameByID then nm = C_Item.GetItemNameByID(e.itemKey.itemID) end
+          if not nm then
+            missing = true
+            if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, e.itemKey.itemID) end
+          elseif string.lower(nm) == want and (not best or e.minPrice < best.minPrice) then
+            best = e
+          end
         end
+      end
+      if not best and missing and (s.nameRetry or 0) < 2 then
+        s.nameRetry = (s.nameRetry or 0) + 1
+        self:After(0.6, function() BB:OnAHResult("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end, "ahnameretry")
+        return
       end
       if best then BBFLog("AH: Item " .. id .. " nur ueber den Namen gefunden (ID im AH: " .. tostring(best.itemKey.itemID) .. ")") end
     end
