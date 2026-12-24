@@ -239,6 +239,10 @@ function BB:StartAHScan()
     self:Print(self.T("ERR_NOT_BANK"))
     return
   end
+  if BB_FOREVER then
+    self:Print(self.T("MSG_AH_FOREVER"))
+    return
+  end
   if not self:AHOpen() then
     self:Print(self.T("ERR_NO_AH"))
     return

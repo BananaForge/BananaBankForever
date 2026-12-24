@@ -139,6 +139,7 @@ end
 
 function UI:AHStart()
   if self.AH.run then return end
+  if BB_FOREVER then BB:Print(BB.T("MSG_AH_FOREVER")) return end
   if not BB:IsBank() or not BB:AHOpen() then return end
   local list = BB:AHCandidates()
   local queue = {}
