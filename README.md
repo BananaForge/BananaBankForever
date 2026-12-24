@@ -104,3 +104,23 @@ noch **nicht im echten Forever-Client getestet** (nur mit einem Forever-Stub: Lu
 5. Mit einem zweiten Client (1.12er BananaGuild) pruefen, ob Presence/Aktivitaet/Daten ankommen (`/bgd who`, `/bgd activity`).
 6. Text aus `/bgfe` und `/bbfe` zurueckschicken.
 
+## BananaCraft (Forever-Fassung)
+
+Ordner `BananaCraft/` ist die Forever-Fassung des Gilden-Rezeptkatalogs (Stand 3.1.0, mit Gildenbank-Reiter). Er wird **nicht von Hand gepflegt**, sondern aus dem 1.12er Repo erzeugt:
+
+    python3 tools/port_bananacraft.py <Pfad zum BananaCraft-Checkout>
+
+(`LUAC50=<luac 5.0.3>` setzen fuer den Lua-5.0-Parse-Test; jeder Patch muss genau einmal passen, sonst bricht das Skript ab.)
+Von Hand gepflegt sind nur `BananaCraft/BananaCraft_Forever.lua` und die gemeinsame `Compat_Forever.lua` (liegt identisch in `BananaBank/`, `BananaGuild/`, `BananaCraft/`).
+
+Was die Forever-Schicht macht:
+- **Berufsfenster:** BananaCraft scannt weiter mit `GetNumTradeSkills`/`GetTradeSkillInfo`/... Gibt es die im Forever-Client nicht, werden sie aus `C_TradeSkillUI` nachgebaut (nur gelernte Rezepte, Reagenzien aus `GetRecipeSchematic`). Zusaetzlich scannt das Addon beim Ereignis `TRADE_SKILL_LIST_UPDATE`.
+- **Sammelberufe (Bergbau/Kraeuterkunde):** `GetNumSkillLines`/`GetSkillLineInfo` aus `GetProfessions`/`GetProfessionInfo`.
+- Dropdown-Menues (andere Argumentreihenfolge), Fluestern ueber die Eingabezeile, Gildenliste ohne Realm, Absender `Name-Realm`, Minimap-Knopf mit den Forever-Massen, Shift-Klick-Link ins Suchfeld per `hooksecurefunc`.
+- Das Symbol der Rezepte wird in Forever nicht mitgespeichert (nur Dateinummern, die ein 1.12er Client nicht darstellen kann).
+- Gildenbank-Reiter: braucht die Forever-Fassung von BananaBank (`BananaBank:GetStock()`).
+
+Test im Forever-Client: Ordner `BananaCraft/` nach `_classic_beta_/Interface/AddOns/` kopieren, `/console scriptErrors 1`, einloggen.
+1. `/bc` oeffnet den Katalog.
+2. Berufsfenster oeffnen, dann `/bcfe`: Diagnose-Fenster zum Kopieren (vorhandene Funktionen von `C_TradeSkillUI`, Beispielrezepte mit Reagenzien, Fertigkeiten). **Diesen Text zurueckschicken**, falls das Scannen nicht klappt.
+3. `/bc scan` bzw. `/bc rescan` und `/bc debug` zeigen, was gescannt wurde. Fehler sammelt `/bbfe`.

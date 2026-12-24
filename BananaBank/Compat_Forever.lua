@@ -60,7 +60,7 @@ end
 -- Mehrere Banana-Addons (BananaBank, BananaGuild) liefern dieselbe Datei mit: die zuerst geladene Kopie gilt, alle anderen tun nichts.
 if rawget(G, "BB_FOREVER") then return end
 
-BananaForever = { version = "0.7.0", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.7.1", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -398,7 +398,7 @@ local function isOurs(msg)
   msg = tostring(msg or "")
   return string.find(msg, "BananaBank", 1, true) or string.find(msg, "BananaForever", 1, true)
          or string.find(msg, "BananaPresence", 1, true) or string.find(msg, "BananaActivity", 1, true)
-         or string.find(msg, "BananaGuild", 1, true)
+         or string.find(msg, "BananaGuild", 1, true) or string.find(msg, "BananaCraft", 1, true)
 end
 if G.seterrorhandler and G.geterrorhandler then
   local prev = G.geterrorhandler()
