@@ -222,7 +222,12 @@ end
 do
   local hf = G.BBCreateFrame("Frame", "BananaGuildForeverHookFrame")
   pcall(hf.RegisterEvent, hf, "PLAYER_LOGIN")
-  hf:SetScript("OnEvent", function() hook.Install() end)
+  hf:SetScript("OnEvent", function()
+    -- aeltere Fassung speicherte "true" fuer den Fenster-Modus: neu anfangen (automatisch, dann Mitsenden, dann Fenster)
+    local BG = G.BananaGuild
+    if BG and BG.db and BG.db.foreverClickPost == true then BG.db.foreverClickPost = nil end
+    hook.Install()
+  end)
 end
 
 -- ---------------------------------------------------------------- Diagnose: /bgfe
