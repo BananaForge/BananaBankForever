@@ -1939,22 +1939,64 @@ function BB:SetDeliverMode(m)
   if self.UI then self.UI:Refresh() end
 end
 
--- den Handel mit dem Empfaenger anbieten (Ziel anvisieren, dann Handel anbieten)
-function BB:TradeOffer(name)
+-- Wer steht in der Naehe? Ziel, Gruppe, Raid, Namensplaketten (Forever), zuletzt "nach Namen anvisieren"
+local function findUnit(name)
+  if UnitName("target") == name then return "target" end
+  for i = 1, 4 do
+    local t = "party" .. i
+    if UnitName(t) == name then return t end
+  end
+  for i = 1, 40 do
+    local t = "raid" .. i
+    if UnitName(t) == name then return t end
+  end
+  for i = 1, 40 do
+    local t = "nameplate" .. i
+    if UnitName(t) == name then return t end
+  end
+  if TargetByName then
+    pcall(TargetByName, name, true)
+    if UnitName("target") == name then return "target" end
+  end
+  return nil
+end
+
+-- den Handel mit dem Empfaenger anbieten: erst in der Umgebung nach dem Namen suchen und ihn anvisieren
+-- (Forever: dafuer kurz die Namensplaketten befreundeter Spieler einschalten und danach wieder zuruecksetzen)
+function BB:TradeOffer(name, retry)
   if not name or name == "" then return end
   if self.trade then
     self:Print(self.T("TR_ALREADY"))
     return
   end
-  if TargetByName then pcall(TargetByName, name, true) end
-  local tgt = UnitName("target")
-  if tgt ~= name then
-    BBFLog("TradeOffer: " .. name .. " nicht anvisierbar (Ziel=" .. tostring(tgt) .. ")")
+  local unit = findUnit(name)
+  if not unit and not retry and GetCVar and SetCVar then
+    local okC, old = pcall(GetCVar, "nameplateShowFriends")
+    if okC and old and old ~= "1" then
+      pcall(SetCVar, "nameplateShowFriends", "1")
+      self.npOld = old
+      BBFLog("TradeOffer: Plaketten befreundeter Spieler kurz eingeschaltet, suche " .. name)
+      self:After(0.7, function() BB:TradeOffer(name, true) end, "tradeofferretry")
+      return
+    end
+  end
+  if self.npOld then
+    pcall(SetCVar, "nameplateShowFriends", self.npOld)
+    self.npOld = nil
+  end
+  if not unit then
+    BBFLog("TradeOffer: " .. name .. " nicht gefunden")
     self:Print("|cffff4040" .. string.format(self.T("TR_TARGET_FAIL"), name) .. "|r")
     return
   end
-  local ok, err = pcall(InitiateTrade, "target")
-  BBFLog("TradeOffer " .. name .. " -> " .. tostring(ok) .. " " .. tostring(err))
+  if unit ~= "target" and TargetUnit then pcall(TargetUnit, unit) end
+  if CheckInteractDistance and not CheckInteractDistance(unit, 2) then
+    BBFLog("TradeOffer: " .. name .. " zu weit weg")
+    self:Print("|cffff9a2e" .. string.format(self.T("TR_FAR"), name) .. "|r")
+    return
+  end
+  local ok, err = pcall(InitiateTrade, unit)
+  BBFLog("TradeOffer " .. name .. " (" .. unit .. ") -> " .. tostring(ok) .. " " .. tostring(err))
   self:Print(string.format(self.T("TR_OFFERED"), name))
 end
 
