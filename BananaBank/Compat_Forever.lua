@@ -56,7 +56,7 @@ if not G.C_ChatInfo then
   return
 end
 
-BananaForever = { version = "0.3.1", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.3.2", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -646,11 +646,34 @@ allf:SetScript("OnEvent", function(self, ev, a1, a2)
     end
   end
 end)
-local function ahCatchOn()
+local ahCatchToken = 0
+local function ahCatchOn(seconds)
+  seconds = seconds or 10
+  ahCatchToken = ahCatchToken + 1
+  local mine = ahCatchToken
   FE.ahCatch = true
   pcall(allf.RegisterAllEvents, allf)
   if G.C_Timer and G.C_Timer.After then
-    G.C_Timer.After(10, function() FE.ahCatch = nil pcall(allf.UnregisterAllEvents, allf) end)
+    G.C_Timer.After(seconds, function()
+      if mine == ahCatchToken then FE.ahCatch = nil pcall(allf.UnregisterAllEvents, allf) end
+    end)
+  end
+end
+
+-- Aufrufe des Blizzard-Auktionshauses mitschreiben (nur lesen: hooksecurefunc), solange die Beobachtung laeuft
+do
+  local A = G.C_AuctionHouse
+  local names = { "SendBrowseQuery", "SendSearchQuery", "SendSellSearchQuery", "RequestMoreBrowseResults", "ReplicateItems",
+    "QueryOwnedAuctions", "RefreshCommoditySearchResults", "RefreshItemSearchResults" }
+  if A and G.hooksecurefunc then
+    for i = 1, table.getn(names) do
+      local n = names[i]
+      if A[n] then
+        pcall(G.hooksecurefunc, A, n, function(a, b, c)
+          if FE.ahCatch then flog("AUFRUF C_AuctionHouse." .. n .. "(" .. dump(a, 4) .. ", " .. dump(b, 3) .. ", " .. tostring(c) .. ")") end
+        end)
+      end
+    end
   end
 end
 
@@ -682,6 +705,12 @@ G.SlashCmdList["BBFE"] = function(msg)
   if string.sub(msg or "", 1, 6) == "ahtest" then
     ahTest(tonumber(string.sub(msg, 8)))
     DEFAULT_CHAT_FRAME:AddMessage("BananaForever: Suche gesendet, nach ca. 10 Sekunden /bbfe")
+    return
+  end
+  if msg == "ahwatch" then
+    -- Suche im Blizzard-Fenster von Hand ausfuehren; 60 Sekunden lang werden Aufrufe und Ereignisse mitgeschrieben
+    ahCatchOn(60)
+    DEFAULT_CHAT_FRAME:AddMessage("BananaForever: Beobachtung 60 Sekunden aktiv. Jetzt im Auktionshaus von Hand nach Iron Bar suchen, danach /bbfe")
     return
   end
   if string.sub(msg or "", 1, 8) == "ahbrowse" then
