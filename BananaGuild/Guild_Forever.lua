@@ -41,10 +41,32 @@ do
   if inv then shim("GuildInviteByName", function(name) return inv(name) end) end
   local unin = viaC("C_GuildInfo", "Uninvite")
   if unin then shim("GuildUninviteByName", function(name) return unin(name) end) end
+  -- Befoerdern/Degradieren: moderne Clients nehmen die GUID (17. Rueckgabewert der Gildenliste); sonst der Name
+  local function guidOf(name)
+    local n = G.GetNumGuildMembers and G.GetNumGuildMembers() or 0
+    for i = 1, n do
+      local nm, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, guid = G.GetGuildRosterInfo(i)
+      if nm and string.gsub(nm, "%\-.*$", "") == name then return guid end
+    end
+    return nil
+  end
+  local function rankCall(label, f, name, forceName)
+    local guid = (not forceName) and guidOf(name) or nil
+    flog(label .. "(" .. name .. ") GUID=" .. tostring(guid) .. " " .. (forceName and "[Name erzwungen]" or ""))
+    local ok, err = pcall(f, guid or name)
+    flog(label .. " -> pcall ok=" .. tostring(ok) .. " " .. tostring(err))
+    if not ok and guid then
+      ok, err = pcall(f, name)
+      flog(label .. " mit Name -> pcall ok=" .. tostring(ok) .. " " .. tostring(err))
+    end
+    if not ok then error(err, 0) end
+    return err
+  end
+  G.BBRankCall = rankCall
   local prom = viaC("C_GuildInfo", "Promote")
-  if prom then shim("GuildPromote", function(name) return prom(name) end) end
+  if prom then shim("GuildPromote", function(name) return rankCall("Promote", prom, name) end) end
   local dem = viaC("C_GuildInfo", "Demote")
-  if dem then shim("GuildDemote", function(name) return dem(name) end) end
+  if dem then shim("GuildDemote", function(name) return rankCall("Demote", dem, name) end) end
   -- Rechte: erst das alte globale, sonst C_GuildInfo mit gleichem Namen
   local rights = { "CanGuildInvite", "CanGuildPromote", "CanGuildDemote", "CanGuildRemove", "CanEditPublicNote" }
   for i = 1, table.getn(rights) do
@@ -122,6 +144,10 @@ local wf = G.BBCreateFrame("Frame", "BananaGuildForeverWatch")
 local function reg(ev) pcall(wf.RegisterEvent, wf, ev) end
 reg("CHAT_MSG_CHANNEL") reg("UI_ERROR_MESSAGE") reg("ADDON_ACTION_FORBIDDEN") reg("ADDON_ACTION_BLOCKED")
 wf:SetScript("OnEvent", function(self, ev, a1, a2)
+  if ev ~= "CHAT_MSG_CHANNEL" then
+    flog("EVENT " .. ev .. ": " .. tostring(a1) .. " | " .. tostring(a2))
+    return
+  end
   local p = watch.pending
   if not p then return end
   if ev == "CHAT_MSG_CHANNEL" then
@@ -351,6 +377,14 @@ end
 
 G.SLASH_BGFE1 = "/bgfe"
 G.SlashCmdList["BGFE"] = function(msg)
+  local _, _, rk, rn, rd, rf = string.find(msg or "", "^(rank)%s+(%S+)%s+(%S+)%s*(%S*)")
+  if rk then
+    -- Test direkt aus dem Befehl (Eingabe des Spielers): /bgfe rank Name up|down [name]
+    local f = (rd == "up") and G.C_GuildInfo.Promote or G.C_GuildInfo.Demote
+    local ok, err = pcall(G.BBRankCall, rd, f, rn, rf == "name")
+    DEFAULT_CHAT_FRAME:AddMessage("BananaGuild rank-Test: " .. tostring(ok) .. " " .. tostring(err) .. " (Details: /bgfe, Protokoll)")
+    return
+  end
   if msg == "auto" then
     -- automatische Beitraege wieder versuchen (Klick-Modus aus)
     if G.BananaGuild and G.BananaGuild.db then G.BananaGuild.db.foreverClickPost = nil end
