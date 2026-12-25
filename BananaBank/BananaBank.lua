@@ -348,6 +348,15 @@ SlashCmdList["BANANABANK"] = function(msg)
     -- Forever: Abfrage "Really send X these items?" beim Versand durch das Addon automatisch bestaetigen
     if restLower == "off" then BananaBankDB.mailConfirm = false elseif restLower == "on" then BananaBankDB.mailConfirm = nil end
     BB:Print("mailconfirm: " .. (BananaBankDB.mailConfirm == false and "off" or "on"))
+  elseif cmd == "scale" then
+    -- nur Forever-Client: Fenstergroesse (Standard 1.25)
+    if not BB.FOREVER then BB:Print("scale: nur im Forever-Client")
+    else
+      local v = tonumber(restLower)
+      if restLower == "reset" then BananaBankDB.uiScale = nil BBApplyScale() 
+      elseif v and v >= 0.8 and v <= 1.6 then BananaBankDB.uiScale = v BBApplyScale() end
+      BB:Print("scale: " .. BBScaleValue() .. " (0.8-1.6, reset)")
+    end
   elseif cmd == "inboxwatch" then
     BananaBankDB.noInboxWatch = (rest == "off") or nil
     BB:Print("inboxwatch: " .. (BananaBankDB.noInboxWatch and "off" or "on"))

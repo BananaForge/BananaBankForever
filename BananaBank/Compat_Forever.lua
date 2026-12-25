@@ -261,7 +261,32 @@ function G.BBCreateFrame(ftype, name, parent, template, id)
     ok, f = pcall(origCreateFrame, ftype, name, parent, template, id)
     if not ok then error(f, 2) end
   end
-  return patchFrame(f)
+  f = patchFrame(f)
+  if name and parent == G.UIParent and G.BBScaled[name] and f.SetScale then f:SetScale(G.BBScaleValue()) end
+  return f
+end
+
+-- Fenster-Skalierung (nur Forever): Standard 125 %, /bb scale <0.8-1.6>
+local SCALED = {
+  BananaBankFrame=1, BananaBankExport=1, BananaBankThanks=1, BananaBankAHSell=1, BananaBankInfoEditor=1,
+  BananaBankSaleImport=1, BananaBankNotifyList=1, BananaBankVault=1, BananaBankMove=1, BananaBankHelp=1,
+  BananaBankGzTexts=1, BananaBankLotse=1, BananaBankSendOverview=1, BananaBankPay=1, BananaBankPriceDialog=1,
+  BananaBankQuestEditor=1, BananaBankGoldGoals=1, BananaBankIconPicker=1, BananaBankCloseDlg=1,
+  BananaBankSettings=1, BananaBankBookDlg=1, BananaBankDayWindow=1, BananaBankMemberFrame=1, BananaBankTotalsFrame=1,
+}
+G.BBScaled = SCALED
+function G.BBScaleValue()
+  local v = G.BananaBankDB and tonumber(G.BananaBankDB.uiScale)
+  if not v or v < 0.5 or v > 2 then v = 1.25 end
+  return v
+end
+function G.BBApplyScale()
+  local v = G.BBScaleValue()
+  for n in pairs(SCALED) do
+    local fr = G[n]
+    if type(fr) == "table" and fr.SetScale then fr:SetScale(v) end
+  end
+  return v
 end
 
 local OWN = { "BananaBank", "BananaGuild", "BananaLoot", "BananaPresence", "BananaActivity", "BB" }
