@@ -307,6 +307,7 @@ function Promo.BankWhisper(name)
 end
 
 local function Done(cur, ok, rankNow)
+	if BBRankClose then BBRankClose() end
 	Promo.busy[cur.name] = nil
 	Promo.cur = nil
 	local up = cur.dir < 0
@@ -364,11 +365,9 @@ local function Tick(input)
 			-- C_GuildInfo.Promote/Demote sind fuer Addons gesperrt (ADDON_ACTION_FORBIDDEN): ein sicherer Knopf fuehrt /gpromote bzw. /gdemote als Makro aus
 			if not cur.macroAsked then
 				cur.macroAsked = true
-				-- ein Schritt je Klick (mehrere Zeilen in einem Makro fuehrt der Client nicht alle aus)
-				cur.steps = 1
-				local ridx = idx
-				BBRankMacro(cur.name, up, 1, cur.to .. ", noch " .. math.abs(cur.toIdx - idx) .. " Rang/Raenge",
-					function() cur.wait = true cur.macro = true cur.lastIdx = ridx cur.t0 = GetTime() cur.poll = GetTime() if GuildRoster then GuildRoster() end end,
+				-- ein Fenster fuer alle Schritte; je Rang ein Knopf, ein Klick = ein Rang (mehrere Zeilen in einem Makro fuehrt der Client nicht aus)
+				BBRankMacro(cur.name, up, math.abs(cur.toIdx - idx), cur.to,
+					function() cur.wait = true cur.macro = true cur.lastIdx = (BG.roster[cur.name] and BG.roster[cur.name].rankIndex or idx) cur.t0 = GetTime() cur.poll = GetTime() if GuildRoster then GuildRoster() end end,
 					function() Done(cur, false, info.rank) end)
 			end
 			return
@@ -386,7 +385,7 @@ local function Tick(input)
 		if GuildRoster then GuildRoster() end
 	else
 		if cur.macro then
-			if idx ~= cur.lastIdx then cur.wait = false cur.macro = nil cur.macroAsked = nil Promo.Refresh()
+			if idx ~= cur.lastIdx then cur.wait = false cur.macro = nil if BBRankAdvance then BBRankAdvance() end Promo.Refresh()
 			elseif GetTime() - cur.t0 > 10 then Done(cur, false, info.rank)
 			elseif GetTime() - cur.poll >= 2 then cur.poll = GetTime() if GuildRoster then GuildRoster() end end
 		elseif idx ~= cur.lastIdx then

@@ -272,57 +272,90 @@ end
 -- Ein SecureActionButton mit Makrotext "/gpromote Name" (je Schritt eine Zeile) fuehrt den Gildenbefehl ueber Blizzards sicheren Weg aus.
 -- Der Spieler klickt den Knopf selbst. Rueckmeldung: onClick (nach dem Klick) / onCancel.
 local rw
+local function rwBuild()
+  rw = G.BBCreateFrame("Frame", "BananaGuildRankWin", G.UIParent)
+  rw:SetWidth(380)
+  rw:SetPoint("TOP", G.UIParent, "TOP", 0, -140)
+  rw:SetFrameStrata("DIALOG")
+  if rw.SetBackdrop then
+    rw:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+      tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
+  end
+  rw.text = rw:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  rw.text:SetPoint("TOP", rw, "TOP", 0, -18)
+  rw.text:SetWidth(340)
+  rw.btns = {}
+  rw.cancel = G.BBCreateFrame("Button", "BananaGuildRankCancel", rw, "UIPanelButtonTemplate")
+  rw.cancel:SetWidth(120) rw.cancel:SetHeight(22)
+  rw.cancel:SetText("Abbrechen")
+  rw.cancel:SetScript("OnClick", function()
+    local cb = rw.onCancel
+    rw.onClick = nil rw.onCancel = nil
+    rw:Hide()
+    if cb then pcall(cb) end
+  end)
+end
+local function rwBtn(k)
+  local b = rw.btns[k]
+  if b then return b end
+  b = G.BBCreateFrame("Button", "BananaGuildRankBtn" .. k, rw, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+  b:SetWidth(300) b:SetHeight(24)
+  pcall(b.RegisterForClicks, b, "LeftButtonUp", "LeftButtonDown")
+  b:SetAttribute("type", "macro")
+  local kk = k
+  b:SetScript("PostClick", function(self)
+    self:Disable()
+    flog("Rang-Makro Schritt " .. kk .. " geklickt: " .. tostring(rw.macro))
+    local cb = rw.onClick
+    if cb then pcall(cb, kk) end
+  end)
+  rw.btns[k] = b
+  return b
+end
+
+-- steps = Zahl der Raenge; ein Knopf je Schritt (nur der naechste ist anklickbar), das Fenster bleibt bis zum Ende offen
 function G.BBRankMacro(name, up, steps, toName, onClick, onCancel)
   if G.InCombatLockdown and G.InCombatLockdown() then
     if onCancel then onCancel() end
     return false
   end
-  if not rw then
-    rw = G.BBCreateFrame("Frame", "BananaGuildRankWin", G.UIParent)
-    rw:SetWidth(380) rw:SetHeight(110)
-    rw:SetPoint("TOP", G.UIParent, "TOP", 0, -140)
-    rw:SetFrameStrata("DIALOG")
-    if rw.SetBackdrop then
-      rw:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-        tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
-    end
-    rw.text = rw:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    rw.text:SetPoint("TOP", rw, "TOP", 0, -18)
-    rw.text:SetWidth(340)
-    rw.btn = G.BBCreateFrame("Button", "BananaGuildRankBtn", rw, "SecureActionButtonTemplate,UIPanelButtonTemplate")
-    rw.btn:SetWidth(150) rw.btn:SetHeight(24)
-    rw.btn:SetPoint("BOTTOMLEFT", rw, "BOTTOMLEFT", 30, 18)
-    rw.btn:SetText("Jetzt ausf\195\188hren")
-    pcall(rw.btn.RegisterForClicks, rw.btn, "LeftButtonUp", "LeftButtonDown")
-    rw.btn:SetAttribute("type", "macro")
-    rw.cancel = G.BBCreateFrame("Button", "BananaGuildRankCancel", rw, "UIPanelButtonTemplate")
-    rw.cancel:SetWidth(150) rw.cancel:SetHeight(24)
-    rw.cancel:SetPoint("BOTTOMRIGHT", rw, "BOTTOMRIGHT", -30, 18)
-    rw.cancel:SetText("Abbrechen")
-    rw.btn:SetScript("PostClick", function()
-      rw:Hide()
-      local cb = rw.onClick
-      rw.onClick = nil rw.onCancel = nil
-      flog("Rang-Makro geklickt: " .. tostring(rw.macro))
-      if cb then pcall(cb) end
-    end)
-    rw.cancel:SetScript("OnClick", function()
-      rw:Hide()
-      local cb = rw.onCancel
-      rw.onClick = nil rw.onCancel = nil
-      if cb then pcall(cb) end
-    end)
-  end
+  if not rw then rwBuild() end
+  steps = steps or 1
+  if steps < 1 then steps = 1 end
   local cmd = up and "/gpromote " or "/gdemote "
-  local macro = ""
-  for i = 1, steps or 1 do macro = macro .. cmd .. name .. "\n" end
-  rw.macro = macro
-  rw.btn:SetAttribute("macrotext", macro)
-  rw.text:SetText((up and "Bef\195\182rdern: " or "Degradieren: ") .. name .. " > " .. tostring(toName) .. " (" .. tostring(steps or 1) .. " Schritt(e))")
+  rw.macro = cmd .. name
+  for k = 1, table.getn(rw.btns) do rw.btns[k]:Hide() end
+  for k = 1, steps do
+    local b = rwBtn(k)
+    b:SetAttribute("macrotext", cmd .. name)
+    b:SetText((up and "Schritt " or "Schritt ") .. k .. " von " .. steps .. ": " .. (up and "bef\195\182rdern" or "degradieren"))
+    b:ClearAllPoints()
+    b:SetPoint("TOP", rw, "TOP", 0, -48 - (k - 1) * 28)
+    b:Show()
+    if k == 1 then b:Enable() else b:Disable() end
+  end
+  rw.steps = steps
+  rw.next = 1
+  rw.cancel:ClearAllPoints()
+  rw.cancel:SetPoint("BOTTOM", rw, "BOTTOM", 0, 14)
+  rw:SetHeight(48 + steps * 28 + 46)
+  rw.text:SetText((up and "Bef\195\182rdern: " or "Degradieren: ") .. name .. " > " .. tostring(toName))
   rw.onClick = onClick rw.onCancel = onCancel
   rw:Show()
-  flog("Rang-Fenster: " .. string.gsub(macro, "\n", " | "))
+  flog("Rang-Fenster: " .. rw.macro .. " x" .. steps)
   return true
+end
+
+-- der Rang hat sich geaendert: naechsten Knopf freigeben
+function G.BBRankAdvance()
+  if not rw or not rw:IsShown() then return end
+  rw.next = (rw.next or 1) + 1
+  local b = rw.btns[rw.next]
+  if b and rw.next <= (rw.steps or 0) then b:Enable() end
+end
+
+function G.BBRankClose()
+  if rw then rw.onClick = nil rw.onCancel = nil rw:Hide() end
 end
 
 -- ---------------------------------------------------------------- Diagnose: /bgfe
