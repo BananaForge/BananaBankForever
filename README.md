@@ -121,6 +121,7 @@ Was angepasst ist:
 * Keine Blizzard-Funktion wird ersetzt: Einladen wird per `hooksecurefunc` mitgelesen, der Welt-Ping-Filter laeuft ueber
   `ChatFrame_AddMessageEventFilter`, der Rechtsklick-Eintrag "In Gilde einladen" ueber `Menu.ModifyMenu`.
 * Minimap-Knopf mit den Massen des Forever-Clients.
+* **Fenster-Skalierung (nur Forever):** Die Top-Level-Dialoge von BananaGuild (Hauptfenster, Stand, Raid nachtragen, Raider, Statistik, Inaktive, Notiz, Befoerdern/Aendern, Support) laufen wie bei BananaBank mit 125 %. `/bgd scale 1.4` (0.8-1.6) bzw. `/bgd scale reset`; Wert in `BananaGuildDB.uiScale`. Die Tabelle `SCALED` in `Compat_Forever.lua` ordnet jedem Fenster seine gespeicherte Variable zu; Toasts, Menues und Tracker bleiben unskaliert, skalierte Fenster sind an den Bildschirm geklemmt.
 * **Gildensuche (Beitraege in /4, /5 ...):** Bestaetigt im echten Client: ein Beitrag, den der Zeitgeber sendet, wird blockiert
   (`ADDON_ACTION_BLOCKED: BananaGuild`), ein Klick darf senden. `Guild_Forever.lua` prueft nach jedem Beitrag, ob er im Kanal erscheint (Echo als `CHAT_MSG_CHANNEL`)
   und arbeitet in drei Stufen (`db.foreverClickPost`):

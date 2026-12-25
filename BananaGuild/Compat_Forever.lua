@@ -262,42 +262,47 @@ function G.BBCreateFrame(ftype, name, parent, template, id)
     if not ok then error(f, 2) end
   end
   f = patchFrame(f)
-  local sv = name and parent == G.UIParent and G.BBScaled[name]
-  if sv and f.SetScale then
-    f:SetScale(G.BBScaleValue(type(sv) == "string" and sv or nil))
-    if f.SetClampedToScreen then f:SetClampedToScreen(true) end   -- groesser skaliert darf nichts aus dem Bild ragen
+  local sd = name and parent == G.UIParent and G.BBScaled[name]
+  if sd and f.SetScale then
+    f:SetScale(G.BBScaleValue(sd ~= 1 and sd or nil))
+    if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   end
   return f
 end
 
--- Fenster-Skalierung (nur Forever): Standard 125 %, /bb scale bzw. /bc scale <0.8-1.6>
--- Wert 1 = BananaBank (BananaBankDB.uiScale); ein Text = Name der gespeicherten Variable des jeweiligen Addons.
+-- Fenster-Skalierung (nur Forever): Standard 125 %, /bb scale bzw. /bgd scale <0.8-1.6>
+-- Wert = Name der gespeicherten Variable, aus der uiScale gelesen wird (1 = BananaBankDB).
+-- Nur Top-Level-Dialoge an UIParent; keine Toasts, Menues, Tracker oder an Blizzard-Fenster angedockte Fenster.
+local BBDB, BGDB, BCDB = "BananaBankDB", "BananaGuildDB", "BananaCraftDB"
 local SCALED = {
-  BananaBankFrame=1, BananaBankExport=1, BananaBankThanks=1, BananaBankAHSell=1, BananaBankInfoEditor=1,
-  BananaBankSaleImport=1, BananaBankNotifyList=1, BananaBankVault=1, BananaBankMove=1, BananaBankHelp=1,
-  BananaBankGzTexts=1, BananaBankLotse=1, BananaBankSendOverview=1, BananaBankPay=1, BananaBankPriceDialog=1,
-  BananaBankQuestEditor=1, BananaBankGoldGoals=1, BananaBankIconPicker=1, BananaBankCloseDlg=1,
-  BananaBankSettings=1, BananaBankBookDlg=1, BananaBankDayWindow=1, BananaBankMemberFrame=1, BananaBankTotalsFrame=1,
+  BananaBankFrame=BBDB, BananaBankExport=BBDB, BananaBankThanks=BBDB, BananaBankAHSell=BBDB, BananaBankInfoEditor=BBDB,
+  BananaBankSaleImport=BBDB, BananaBankNotifyList=BBDB, BananaBankVault=BBDB, BananaBankMove=BBDB, BananaBankHelp=BBDB,
+  BananaBankGzTexts=BBDB, BananaBankLotse=BBDB, BananaBankSendOverview=BBDB, BananaBankPay=BBDB, BananaBankPriceDialog=BBDB,
+  BananaBankQuestEditor=BBDB, BananaBankGoldGoals=BBDB, BananaBankIconPicker=BBDB, BananaBankCloseDlg=BBDB,
+  BananaBankSettings=BBDB, BananaBankBookDlg=BBDB, BananaBankDayWindow=BBDB, BananaBankMemberFrame=BBDB, BananaBankTotalsFrame=BBDB,
+  BananaGuildFrame=BGDB, BananaGuildSupport=BGDB, BananaGuildInactiveWin=BGDB, BananaGuildNoteWin=BGDB,
+  BananaGuildPromoWin=BGDB, BananaGuildChangeWin=BGDB, BananaGuildRaidAdd=BGDB, BananaGuildRaiderWin=BGDB,
+  BananaGuildStandWin=BGDB, BananaGuildStatsWin=BGDB,
   -- BananaCraft
-  BCRAFT_BrowserFrame="BananaCraftDB", BCRAFT_RecipePopup="BananaCraftDB", BCRAFT_SettingsFrame="BananaCraftDB",
-  BCRAFT_ExportFrame="BananaCraftDB", BCRAFT_AltFrame="BananaCraftDB", BCRAFT_ThanksFrame="BananaCraftDB",
+  BCRAFT_BrowserFrame=BCDB, BCRAFT_RecipePopup=BCDB, BCRAFT_SettingsFrame=BCDB,
+  BCRAFT_ExportFrame=BCDB, BCRAFT_AltFrame=BCDB, BCRAFT_ThanksFrame=BCDB,
 }
 G.BBScaled = SCALED
-function G.BBScaleValue(db)
-  local d = G[db or "BananaBankDB"]
-  local v = type(d) == "table" and tonumber(d.uiScale)
+-- dbname optional (Standard BananaBankDB); ungueltige/fehlende Werte -> 1.25
+function G.BBScaleValue(dbname)
+  local db = G[dbname or BBDB]
+  local v = type(db) == "table" and tonumber(db.uiScale)
   if not v or v < 0.5 or v > 2 then v = 1.25 end
   return v
 end
-function G.BBApplyScale(db)
-  for n, sv in pairs(SCALED) do
-    local d = type(sv) == "string" and sv or "BananaBankDB"
-    if not db or db == d then
-      local fr = G[n]
-      if type(fr) == "table" and fr.SetScale then fr:SetScale(G.BBScaleValue(d)) end
+function G.BBApplyScale(dbname)
+  for n, d in pairs(SCALED) do
+    local fr = G[n]
+    if type(fr) == "table" and fr.SetScale and (not dbname or d == dbname or (d == 1 and dbname == BBDB)) then
+      fr:SetScale(G.BBScaleValue(d == 1 and BBDB or d))
     end
   end
-  return G.BBScaleValue(db)
+  return G.BBScaleValue(dbname)
 end
 
 local OWN = { "BananaBank", "BananaGuild", "BananaLoot", "BananaPresence", "BananaActivity", "BB" }
