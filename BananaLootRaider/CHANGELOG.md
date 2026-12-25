@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.21
+
+- Sync Check (Gegenstelle zum BananaLoot-Testraid "Sync Check"): zaehlt die vom Loot-Master empfangenen Roll-/Vergabe-Nachrichten pro Boss und quittiert den Boss-Abschluss; das Ergebnis steht im Chat und beim Loot-Master.
+
+## v1.20
+
+- Weniger sinnlose Item-Anfragen: unbeantwortete Items werden dauerhaft nur noch alle 90 Tage (statt alle 3) beim Server angefragt, erst bei der echten Anfrage als "angefragt" gemerkt, und Tooltips (Hover/Popup/Historie) fragen unbekannte Items nicht mehr bei jedem Mal erneut an (stattdessen die mitgelieferte Datenbank).
+
 ## v1.19
 
 - Neu: **Raids ohne BananaLoot.** Beim Betreten einer Gruppe fragt Raider per `HQ` nach BananaLoot (Antwort nach ca. 8 s ausgewertet). Findet sich keines, werden **"SR einreichen" und "SR+ Liste" ausgegraut** (sichtbar, aber nicht klickbar; Hinweis im Tooltip und unten im Hauptfenster). Sobald doch BananaLoot-Nachrichten aus der Gruppe kommen, sind sie wieder aktiv.

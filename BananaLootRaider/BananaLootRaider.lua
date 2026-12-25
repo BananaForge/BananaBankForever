@@ -11,7 +11,7 @@
 -- Vergabe und keine Loot-Fenster-Logik.
 
 BananaLootRaider = {}
-BananaLootRaider.VERSION = "1.19"
+BananaLootRaider.VERSION = "1.21"
 
 -- Ordnername des Addons im Spiel (der Download von GitHub heisst "BananaLoot-Raider", die Anleitung "BananaLootRaider"):
 -- aus dem Dateipfad des Aufrufstapels gelesen, damit Icons/Logo in beiden Faellen gefunden werden.
@@ -876,6 +876,27 @@ function BananaLootRaider:HandleRollSyncMessage(text, sender)
     local isSelf = (sender == UnitName("player"))
     local fields = Split(text, "~")
     local msgType = fields[1]
+
+    -- Sync Check (Testmodus von BananaLoot): mitzaehlen, was vom Loot-Master ankommt, und den
+    -- Boss-Abschluss (ZB~Boss~gesendet~Name) mit der Zahl der empfangenen Nachrichten quittieren.
+    if not isSelf then
+        if msgType == "RS" or msgType == "RU" or msgType == "RT" or msgType == "RW" or msgType == "RC" or msgType == "AW" then
+            self.syncRecv = (self.syncRecv or 0) + 1
+        elseif msgType == "ZB" then
+            local got = self.syncRecv or 0
+            self.syncRecv = 0
+            local ch = self.lastMsgChannel
+            if ch ~= "RAID" and ch ~= "PARTY" then
+                ch = (GetNumRaidMembers() > 0) and "RAID" or "PARTY"
+            end
+            local en = self:GetRollSyncEnabled() and 1 or 0
+            DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[Sync Check]|r " .. tostring(fields[4] or "?") .. ": " .. got .. " / " .. tostring(fields[3] or "?")
+                .. (en == 0 and " (Roll-Sync AUS!)" or ""))
+            pcall(function() BLSendAddon(ROLL_SYNC_PREFIX, "ZK~" .. tostring(fields[2]) .. "~" .. got .. "~" .. en .. "~" .. BananaLootRaider.VERSION, ch) end)
+            return
+        end
+    end
+
     -- Nachrichten, die nur BananaLoot (Loot-Master) schickt: dieser Raid nutzt BananaLoot
     if not isSelf and self.NoteBananaLoot and (msgType == "RS" or msgType == "RU" or msgType == "RT" or msgType == "RW"
         or msgType == "RC" or msgType == "AW" or msgType == "OB" or msgType == "OI" or msgType == "OE"

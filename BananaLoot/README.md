@@ -424,7 +424,7 @@ BananaLoot never talks to the internet on its own.
   that your client doesn't know yet. This way the Blizzard roll window shows
   icon and tooltip instead of a question mark
 - Purely local, no addon messages; the Roll-Sync protocol is not affected
-- Requests are remembered for 3 days, so nothing is asked again on every login or
+- Requests are remembered for 90 days, so nothing is asked again on every login or
   zone change. At the end the chat reports how many items the client has now and
   how many the server did not answer (harmless: the display uses the bundled
   item database)
@@ -439,6 +439,11 @@ BananaLoot never talks to the internet on its own.
   permission (see `THIRD_PARTY_NOTICES.md`)
 
 ### Test mode
+
+- **"Sync Check"** (first entry of the test raid list) tests the interplay of two clients: you need a real
+  group/raid with a second client running BananaLoot Raider 1.21+ (roll sync on). It plays Molten Core boss by
+  boss; the sync messages are really sent, and after each boss the Raider confirms how many it received
+  (OK/error per boss, summary at the end). Chat announcements stay local. Run it once in each direction.
 
 - With BananaLoot Raider installed, every test roll also shows the Raider's roll
   popup (roll along with MS/OS/TM) and the awards fill the Raider's loot history;

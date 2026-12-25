@@ -4,7 +4,7 @@
 ## Notes: Slim companion addon to BananaLoot for raiders (no master loot) - version for the OctoWoW Forever client (same folder also runs in the 1.12 client with Interface 11200).
 ## Notes-deDE: Schlankes Begleit-Addon zu BananaLoot fuer Raider (kein Masterloot) - Fassung fuer den OctoWoW-Forever-Client (derselbe Ordner laeuft im 1.12er Client mit Interface 11200).
 ## Author: BananaForge
-## Version: 1.19
+## Version: 1.21
 ## SavedVariables: BananaLootRaider_DB
 ## X-Website: https://github.com/bananaforge/bananabankforever
 
