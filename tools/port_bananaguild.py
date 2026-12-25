@@ -225,9 +225,11 @@ patch("Promote.lua",
 			-- C_GuildInfo.Promote/Demote sind fuer Addons gesperrt (ADDON_ACTION_FORBIDDEN): ein sicherer Knopf fuehrt /gpromote bzw. /gdemote als Makro aus
 			if not cur.macroAsked then
 				cur.macroAsked = true
-				cur.steps = math.abs(cur.toIdx - idx)
-				BBRankMacro(cur.name, up, cur.steps, cur.to,
-					function() cur.wait = true cur.macro = true cur.t0 = GetTime() cur.poll = GetTime() if GuildRoster then GuildRoster() end end,
+				-- ein Schritt je Klick (mehrere Zeilen in einem Makro fuehrt der Client nicht alle aus)
+				cur.steps = 1
+				local ridx = idx
+				BBRankMacro(cur.name, up, 1, cur.to .. ", noch " .. math.abs(cur.toIdx - idx) .. " Rang/Raenge",
+					function() cur.wait = true cur.macro = true cur.lastIdx = ridx cur.t0 = GetTime() cur.poll = GetTime() if GuildRoster then GuildRoster() end end,
 					function() Done(cur, false, info.rank) end)
 			end
 			return
@@ -239,7 +241,8 @@ patch("Promote.lua",
 		if idx ~= cur.lastIdx then""",
 """	else
 		if cur.macro then
-			if GetTime() - cur.t0 > 6 + 3 * (cur.steps or 1) then Done(cur, false, info.rank)
+			if idx ~= cur.lastIdx then cur.wait = false cur.macro = nil cur.macroAsked = nil Promo.Refresh()
+			elseif GetTime() - cur.t0 > 10 then Done(cur, false, info.rank)
 			elseif GetTime() - cur.poll >= 2 then cur.poll = GetTime() if GuildRoster then GuildRoster() end end
 		elseif idx ~= cur.lastIdx then""")
 patch("Promote.lua",
