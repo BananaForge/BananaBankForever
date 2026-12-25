@@ -11,7 +11,7 @@
 -- Vergabe und keine Loot-Fenster-Logik.
 
 BananaLootRaider = {}
-BananaLootRaider.VERSION = "1.21"
+BananaLootRaider.VERSION = "1.22"
 
 -- Ordnername des Addons im Spiel (der Download von GitHub heisst "BananaLoot-Raider", die Anleitung "BananaLootRaider"):
 -- aus dem Dateipfad des Aufrufstapels gelesen, damit Icons/Logo in beiden Faellen gefunden werden.
@@ -880,7 +880,8 @@ function BananaLootRaider:HandleRollSyncMessage(text, sender)
     -- Sync Check (Testmodus von BananaLoot): mitzaehlen, was vom Loot-Master ankommt, und den
     -- Boss-Abschluss (ZB~Boss~gesendet~Name) mit der Zahl der empfangenen Nachrichten quittieren.
     if not isSelf then
-        if msgType == "RS" or msgType == "RU" or msgType == "RT" or msgType == "RW" or msgType == "RC" or msgType == "AW" then
+        if msgType == "RS" or msgType == "RU" or msgType == "RT" or msgType == "RW" or msgType == "RC" or msgType == "AW"
+            or msgType == "BA" or msgType == "BB" then
             self.syncRecv = (self.syncRecv or 0) + 1
         elseif msgType == "ZB" then
             local got = self.syncRecv or 0

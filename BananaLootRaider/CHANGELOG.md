@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.22
+
+- Sync Check: zaehlt zusaetzlich die Raidlead-Boss-Ansagen (BA/BB) des Loot-Masters mit.
+
 ## v1.21
 
 - Sync Check (Gegenstelle zum BananaLoot-Testraid "Sync Check"): zaehlt die vom Loot-Master empfangenen Roll-/Vergabe-Nachrichten pro Boss und quittiert den Boss-Abschluss; das Ergebnis steht im Chat und beim Loot-Master.
