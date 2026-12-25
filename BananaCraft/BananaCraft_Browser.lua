@@ -1259,6 +1259,11 @@ function BCRAFT_PlaceNextToCatalog(win, preferLeft)
   local screenW = UIParent:GetRight()
   local fl, fr = f:GetLeft(), f:GetRight()
   local w = win:GetWidth()
+  if BB_FOREVER and type(fl) == "number" and type(fr) == "number" and type(w) == "number" then
+    local fs = f:GetScale() or 1
+    fl, fr = fl * fs, fr * fs
+    w = w * (win:GetScale() or 1)
+  end
   win:ClearAllPoints()
   if type(screenW) ~= "number" or type(fr) ~= "number" or type(fl) ~= "number" or type(w) ~= "number" then
     win:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -70)

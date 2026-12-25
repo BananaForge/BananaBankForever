@@ -60,7 +60,7 @@ end
 -- Mehrere Banana-Addons (BananaBank, BananaGuild) liefern dieselbe Datei mit: die zuerst geladene Kopie gilt, alle anderen tun nichts.
 if rawget(G, "BB_FOREVER") then return end
 
-BananaForever = { version = "0.8.1", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.8.2", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -261,7 +261,43 @@ function G.BBCreateFrame(ftype, name, parent, template, id)
     ok, f = pcall(origCreateFrame, ftype, name, parent, template, id)
     if not ok then error(f, 2) end
   end
-  return patchFrame(f)
+  f = patchFrame(f)
+  local sv = name and parent == G.UIParent and G.BBScaled[name]
+  if sv and f.SetScale then
+    f:SetScale(G.BBScaleValue(type(sv) == "string" and sv or nil))
+    if f.SetClampedToScreen then f:SetClampedToScreen(true) end   -- groesser skaliert darf nichts aus dem Bild ragen
+  end
+  return f
+end
+
+-- Fenster-Skalierung (nur Forever): Standard 125 %, /bb scale bzw. /bc scale <0.8-1.6>
+-- Wert 1 = BananaBank (BananaBankDB.uiScale); ein Text = Name der gespeicherten Variable des jeweiligen Addons.
+local SCALED = {
+  BananaBankFrame=1, BananaBankExport=1, BananaBankThanks=1, BananaBankAHSell=1, BananaBankInfoEditor=1,
+  BananaBankSaleImport=1, BananaBankNotifyList=1, BananaBankVault=1, BananaBankMove=1, BananaBankHelp=1,
+  BananaBankGzTexts=1, BananaBankLotse=1, BananaBankSendOverview=1, BananaBankPay=1, BananaBankPriceDialog=1,
+  BananaBankQuestEditor=1, BananaBankGoldGoals=1, BananaBankIconPicker=1, BananaBankCloseDlg=1,
+  BananaBankSettings=1, BananaBankBookDlg=1, BananaBankDayWindow=1, BananaBankMemberFrame=1, BananaBankTotalsFrame=1,
+  -- BananaCraft
+  BCRAFT_BrowserFrame="BananaCraftDB", BCRAFT_RecipePopup="BananaCraftDB", BCRAFT_SettingsFrame="BananaCraftDB",
+  BCRAFT_ExportFrame="BananaCraftDB", BCRAFT_AltFrame="BananaCraftDB", BCRAFT_ThanksFrame="BananaCraftDB",
+}
+G.BBScaled = SCALED
+function G.BBScaleValue(db)
+  local d = G[db or "BananaBankDB"]
+  local v = type(d) == "table" and tonumber(d.uiScale)
+  if not v or v < 0.5 or v > 2 then v = 1.25 end
+  return v
+end
+function G.BBApplyScale(db)
+  for n, sv in pairs(SCALED) do
+    local d = type(sv) == "string" and sv or "BananaBankDB"
+    if not db or db == d then
+      local fr = G[n]
+      if type(fr) == "table" and fr.SetScale then fr:SetScale(G.BBScaleValue(d)) end
+    end
+  end
+  return G.BBScaleValue(db)
 end
 
 local OWN = { "BananaBank", "BananaGuild", "BananaLoot", "BananaPresence", "BananaActivity", "BB" }
