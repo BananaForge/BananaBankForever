@@ -11,7 +11,32 @@ BLL.WeightsUI = {}
 local X = BLL.WeightsUI
 
 local WIDTH = 300
-local ROWS, ROW_H = 30, 18
+local ROW_H = 18
+local TOP = 96      -- Titel, Unterzeile, Vorlage
+local BOTTOM = 84   -- Knoepfe (14 + 22) und drei Zeilen Hinweis
+-- Zahl der Zeilen ergibt sich aus der Fensterhoehe (Init). Fest 30 Zeilen
+-- liefen ueber den Hinweis und die Knoepfe hinaus.
+X.rowCount = 26
+
+-- Schrittweite der Hoch/Runter-Knoepfe. Ruestung, Leben und Mana haben
+-- winzige Gewichte (0.02), dort waere 0.1 schon ein Sprung um das Fuenffache.
+X.FINE = { ARMOR = true, HEALTH = true, MANA = true, BLOCKVALUE = true }
+function X:StepFor(stat)
+  return self.FINE[stat] and 0.01 or 0.1
+end
+
+-- Wert eines Stats um einen Schritt aendern (dir = 1 oder -1, big = Shift:
+-- zehnfacher Schritt). Nie unter 0, auf zwei Stellen gerundet.
+function X:Step(stat, dir, big)
+  if not stat then return nil end
+  if not self.work then self:Load() end
+  local step = self:StepFor(stat) * (big and 10 or 1)
+  local v = (self.work[stat] or 0) + dir * step
+  v = math.floor(v * 100 + 0.5) / 100
+  if v < 0.001 then v = 0 end
+  self.work[stat] = (v ~= 0) and v or nil
+  return v
+end
 
 -- Reihenfolge und Gruppen im Menue
 X.GROUPS = {
@@ -118,6 +143,42 @@ local function Label(stat)
   return stat
 end
 
+-- Kleiner Pfeilknopf. Klick: ein Schritt, Shift-Klick: zehn Schritte.
+-- Die Pfeile des Chatfensters gibt es in beiden Clients.
+function X:ArrowButton(row, kind, dir)
+  local b = BBCreateFrame("Button", nil, row)
+  b:SetWidth(16); b:SetHeight(16)
+  local tex = "Interface\\ChatFrame\\UI-ChatIcon-Scroll" .. kind
+  b:SetNormalTexture(tex .. "-Up")
+  b:SetPushedTexture(tex .. "-Down")
+  b:SetDisabledTexture(tex .. "-Disabled")
+  b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+  b.dir = dir
+  b:SetScript("OnClick", function()
+    local r = this:GetParent()
+    local stat = r.edit.stat
+    if not stat then return end
+    r.edit:ClearFocus()
+    local big = IsShiftKeyDown and IsShiftKeyDown()
+    local v = X:Step(stat, this.dir, big)
+    X.filling = true
+    r.edit:SetText(X:Format(v ~= 0 and v or nil))
+    X.filling = nil
+    X:Mark(r)
+  end)
+  b:SetScript("OnEnter", function()
+    local stat = this:GetParent().edit.stat
+    if not stat then return end
+    local step = X:StepFor(stat)
+    GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
+    GameTooltip:SetText(BLL.L[this.dir > 0 and "WT_UP" or "WT_DOWN"])
+    GameTooltip:AddLine(string.format(BLL.L["WT_STEP_TIP"], X:Format(step), X:Format(step * 10)), 0.8, 0.8, 0.8, 1)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
+end
+
 function X:Init()
   local main = BananaLootlineFrame
   if self.panel or not main then return end
@@ -210,9 +271,12 @@ function X:Init()
     pcall(ToggleDropDownMenu, 1, nil, dd, presetBtn, 0, 0)
   end)
 
-  local top = -96
+  local top = -TOP
+  local rows = math.floor((p:GetHeight() - TOP - BOTTOM) / ROW_H)
+  if rows < 8 then rows = 8 end
+  X.rowCount = rows
   p.rows = {}
-  for i = 1, ROWS do
+  for i = 1, rows do
     local r = BBCreateFrame("Frame", nil, p)
     r:SetWidth(WIDTH - 24); r:SetHeight(ROW_H)
     r:SetPoint("TOPLEFT", p, "TOPLEFT", 12, top - (i - 1) * ROW_H)
@@ -221,17 +285,27 @@ function X:Init()
     bg:SetAllPoints(r)
     bg:SetVertexColor(0.25, 0.20, 0.06, 0.6)
     r.bg = bg
+    -- Feste Hoehe und Breite: genau eine Zeile, auch im Forever-Client
     local t = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     t:SetPoint("LEFT", r, "LEFT", 4, 0)
+    t:SetWidth(140); t:SetHeight(ROW_H)
     t:SetJustifyH("LEFT")
     r.text = t
     local base = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    base:SetPoint("RIGHT", r, "RIGHT", -64, 0)
+    base:SetPoint("RIGHT", r, "RIGHT", -90, 0)
+    base:SetHeight(ROW_H)
     base:SetJustifyH("RIGHT")
     r.base = base
+    -- [Runter] [Feld] [Hoch], rechts in der Zeile
+    local up = X:ArrowButton(r, "Up", 1)
+    up:SetPoint("RIGHT", r, "RIGHT", -2, 0)
+    r.up = up
+    local down = X:ArrowButton(r, "Down", -1)
+    down:SetPoint("RIGHT", r, "RIGHT", -70, 0)
+    r.down = down
     local e = BBCreateFrame("EditBox", nil, r, "InputBoxTemplate")
-    e:SetWidth(46); e:SetHeight(16)
-    e:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+    e:SetWidth(40); e:SetHeight(16)
+    e:SetPoint("RIGHT", r, "RIGHT", -24, 0)
     e:SetAutoFocus(false)
     e:SetMaxLetters(6)
     e:SetScript("OnTextChanged", function()
@@ -253,6 +327,20 @@ function X:Init()
     X:Refresh()
   end)
 
+  -- Schmale Laufleiste rechts: zeigt, dass das Mausrad weitere Werte bringt
+  local track = p:CreateTexture(nil, "ARTWORK")
+  track:SetTexture("Interface\\Buttons\\WHITE8X8")
+  track:SetVertexColor(0.3, 0.3, 0.3, 0.5)
+  track:SetWidth(3)
+  track:SetPoint("TOPRIGHT", p, "TOPRIGHT", -6, top)
+  track:SetHeight(rows * ROW_H)
+  p.track = track
+  local thumb = p:CreateTexture(nil, "OVERLAY")
+  thumb:SetTexture("Interface\\Buttons\\WHITE8X8")
+  thumb:SetVertexColor(0.78, 0.63, 0.24, 0.9)
+  thumb:SetWidth(3)
+  p.thumb = thumb
+
   local apply = BBCreateFrame("Button", nil, p, "UIPanelButtonTemplate")
   apply:SetWidth(120); apply:SetHeight(22)
   apply:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 14, 14)
@@ -267,7 +355,9 @@ function X:Init()
   local hint = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   hint:SetPoint("BOTTOMLEFT", apply, "TOPLEFT", 0, 6)
   hint:SetWidth(WIDTH - 28)
+  hint:SetHeight(BOTTOM - 36 - 12)
   hint:SetJustifyH("LEFT")
+  if hint.SetJustifyV then hint:SetJustifyV("BOTTOM") end
   hint:SetText(L["WT_HINT"])
 
   self.panel = p
@@ -323,9 +413,10 @@ function X:Refresh()
   self.baseCache = self:Base()
   local list = self:Entries()
   local n = table.getn(list)
-  self.offset = math.min(self.offset or 0, math.max(0, n - ROWS))
+  local rows = table.getn(p.rows)
+  self.offset = math.min(self.offset or 0, math.max(0, n - rows))
   self.filling = true
-  for i = 1, ROWS do
+  for i = 1, rows do
     local r = p.rows[i]
     local e = list[i + self.offset]
     if not e then
@@ -337,6 +428,7 @@ function X:Refresh()
       r.edit.stat = nil
       r.edit:ClearFocus()
       r.edit:Hide()
+      r.up:Hide(); r.down:Hide()
       r:Show()
     else
       r.text:SetText(Label(e.stat))
@@ -344,9 +436,24 @@ function X:Refresh()
       r.edit.stat = e.stat
       r.edit:SetText(self:Format(self.work[e.stat]))
       r.edit:Show()
+      r.up:Show(); r.down:Show()
       self:Mark(r)
       r:Show()
     end
   end
   self.filling = nil
+
+  -- Laufleiste: nur wenn nicht alles hineinpasst
+  if p.thumb then
+    if n > rows then
+      local h = rows * ROW_H
+      local th = math.max(12, h * rows / n)
+      p.thumb:SetHeight(th)
+      p.thumb:ClearAllPoints()
+      p.thumb:SetPoint("TOP", p.track, "TOP", 0, -(h - th) * self.offset / (n - rows))
+      p.track:Show(); p.thumb:Show()
+    else
+      p.track:Hide(); p.thumb:Hide()
+    end
+  end
 end

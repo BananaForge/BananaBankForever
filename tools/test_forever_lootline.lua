@@ -73,6 +73,8 @@ end
 local tipLines = {}
 function CreateFrame(kind, name, parent, tpl)
   local f = newObj(kind, name, tpl)
+  f.parent = parent
+  f.GetParent = function(self) return self.parent end
   if name then _G[name] = f end
   if kind == "GameTooltip" and name then
     f.NumLines = function() return table.getn(tipLines) end
@@ -296,6 +298,21 @@ for _, dn in ipairs({ "BananaLootlineSpecDD", "BananaLootlineSourceDD", "BananaL
     end
     check(clicked > 0, dn .. " Eintrag geklickt")
   end
+end
+
+-- Statgewichte: Hoch/Runter-Pfeile wie im Forever-Client (OnClick(self, button), kein this)
+local X = BLL.WeightsUI
+if not (X.panel and X.panel:IsShown()) then run(X.Toggle, X) end
+local row
+for _, r in ipairs(X.panel and X.panel.rows or {}) do if r.edit.stat and r.shown then row = r break end end
+check(row ~= nil, "Gewichtszeile sichtbar")
+if row then
+  local before = X.work[row.edit.stat] or 0
+  run(row.up.scripts.OnClick, row.up, "LeftButton")
+  check(math.abs((X.work[row.edit.stat] or 0) - before - X:StepFor(row.edit.stat)) < 0.0001, "Pfeil hoch aendert den Wert")
+  run(row.down.scripts.OnClick, row.down, "LeftButton")
+  check(math.abs((X.work[row.edit.stat] or 0) - before) < 0.0001, "Pfeil runter zurueck")
+  check(table.getn(X.panel.rows) * 18 + 96 + 84 <= X.panel:GetHeight() + 0.01 or X.rowCount == 8, "Zeilen passen ins Fenster")
 end
 
 -- Tooltip-Hook (mitlesen) laeuft ohne Fehler
