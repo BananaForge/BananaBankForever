@@ -61,3 +61,37 @@ Arbeite auf einem eigenen Branch/Repo, nie auf dem 1.12-Hauptrepo. Antworte auf 
 2. Lua-5.0-Parse-Test + Stub-Tests (Forever-Stub: C_ChatInfo, Handler mit self/event, kein this/arg1).
 3. Dem Nutzer Testschritte nennen, `/bbfe` auswerten, schrittweise nachziehen (Laden -> Sync -> Fenster -> Funktionen).
 4. Nie auf dem 1.12-Haupt-Repo veroeffentlichen, bevor der Nutzer es freigibt.
+
+## Gilden-Funktionen (aus der Portierung von BananaGuild)
+- `GetGuildRosterInfo` liefert in Forever den Namen mit `-Realm` und 17 Werte (der 17. ist die GUID). Eigener Wrapper `BBGuildRosterInfo` schneidet den Realm ab.
+- Absender von `CHAT_MSG_ADDON`, `CHAT_MSG_WHISPER`, `CHAT_MSG_CHANNEL` koennen ebenfalls `Name-Realm` sein: fuer Vergleiche mit der eigenen Figur und der Gildenliste kuerzen, angeschrieben wird mit dem vollen Namen.
+- Einladen: `GuildInviteByName` fehlt, `C_GuildInfo.Invite(name)` nutzen (Shim). Mitlesen von Einladungen nur per `hooksecurefunc(C_GuildInfo, "Invite", ...)`.
+- Rechtsklick-Menue im Chat: `UnitPopupButtons/UnitPopupMenus` und `UnitPopup_OnClick` nicht anfassen. Neues Menue-System: `Menu.ModifyMenu("MENU_UNIT_PLAYER", function(owner, root, ctx) root:CreateButton(text, fn) end)`, `ctx.name`/`ctx.unit`.
+- /who: `C_FriendList.SendWho(query)`, `SetWhoToUi`, `GetNumWhoResults`, `GetWhoInfo(i)` (Tabelle mit `fullName`, `fullGuildName`, `level`, `raceStr`, `classStr`, `area`).
+- Gruppe: `GetNumRaidMembers`/`GetNumPartyMembers` fehlen (`IsInRaid`, `GetNumGroupMembers`, `GetNumSubgroupMembers`), `GetRaidRosterInfo` gibt es.
+- Addon-Liste: `GetNumAddOns`/`GetAddOnInfo` jetzt unter `C_AddOns`.
+- Welche Gilden-Funktionen (Befoerdern, Degradieren, Entfernen, Notiz, Rechte `CanGuild*`) es in Forever noch gibt, steht in der Ausgabe von `/bgfe` (BananaGuild).
+- Beitraege in oeffentliche Kanaele (`SendChatMessage(msg, "CHANNEL", nil, id)`): von einem Zeitgeber gesendet kommt die Nachricht im Forever-Client nicht an, obwohl der Aufruf keinen Fehler wirft
+  (Beobachtung bei BananaGuild: "Gesendet: 2 Posts", im Kanal nichts). Annahme: nur Klick/Tastendruck (Hardware-Ereignis) darf in oeffentliche Kanaele senden. Immer das Echo
+  (`CHAT_MSG_CHANNEL` vom eigenen Namen) pruefen und sonst auf Klick-Modus ausweichen. Gilden-/Fluesterchat und Addon-Nachrichten sind davon nicht betroffen.
+
+## Loot-Funktionen (aus der Portierung von BananaLoot, noch nicht im Spiel bestaetigt)
+- Ereignisse `RAID_ROSTER_UPDATE`/`PARTY_MEMBERS_CHANGED` heissen jetzt `GROUP_ROSTER_UPDATE`; `Compat_Forever.lua` (ab 0.8.0) leitet ein abgelehntes altes Ereignis dorthin um, der Handler bekommt weiter den alten Namen.
+- `GetNumRaidMembers`/`GetNumPartyMembers`/`IsRaidLeader`/`IsPartyLeader` fehlen (Shims ueber `IsInRaid`, `GetNumGroupMembers`, `GetNumSubgroupMembers`, `UnitIsGroupLeader`); `GetRaidRosterInfo` gibt es, Namen koennen `-Realm` tragen.
+- Beute: Methode kann als Zahl (`Enum.LootMethod`, `C_PartyInfo.GetLootMethod`) kommen, `GetLootSlotInfo` liefert `icon, name, menge, waehrungsID, qualitaet, ...` (1.12: `icon, name, menge, qualitaet`), `GetMasterLootCandidate(slot, index)`, `GiveMasterLoot(slot, index)`. Kein globales Ersetzen: eigene `BL`-Wrapper.
+- Eigene Eintraege in `StaticPopupDialogs` vermeiden (Taint): eigenes Dialogfenster (`BLPopupShow`).
+- `PlaySound` nimmt Zahlen (`SOUNDKIT`), Namen werden ignoriert; `UISpecialFrames` existiert weiter.
+- Kanal-Beitraege per Zeitgeber werden blockiert (siehe Gilden-Funktionen): Echo pruefen, sonst beim naechsten Klick/Tastendruck mitsenden.
+- Fenster-Vorlage `UIPanelScrollBarTemplate` (Schieberegler neben eigenen Listen) fehlt eventuell: Rueckfall auf einen einfachen senkrechten `Slider`.
+
+
+## Aus der Portierung von BananaLootline
+- Auswahlmenues (UIDropDownMenu): Eintraege werden als `func(button, arg1, arg2, checked)` aufgerufen, `this` ist nicht gesetzt. Port-Regel:
+  `info.func = function()` -> `function(btn) local this = btn or this;` (im 1.12er Client ist `btn` nil, dann gilt das globale `this`).
+- `GetInventorySlotInfo("RangedSlot")`/`("AmmoSlot")` kann im modernen Client einen Fehler werfen: Wrapper mit festen 1.12-Nummern (0-19).
+- Item-Tooltips: nicht `GameTooltip.SetHyperlink = ...` ersetzen, sondern `hooksecurefunc(GameTooltip, "SetHyperlink", fn)` und den Link
+  per `GameTooltip:GetItem()` holen; Zuruecksetzen ueber `GameTooltip:HookScript("OnHide", fn)`.
+- `GetTalentTabInfo` kann (wie in neueren Classic-Clients) eine Nummer voranstellen: `id, name, beschreibung, icon, punkte`.
+- Ruf: `GetNumFactions/GetFactionInfo` -> `C_Reputation.GetNumFactions/GetFactionDataByIndex(i)` (Tabelle mit name, reaction, isHeader).
+- Eigene Fehler: die zuerst geladene `Compat_Forever.lua` sammelt nur Fehler mit BananaBank/BananaGuild im Text. Ein weiteres Addon haengt
+  sich selbst in `seterrorhandler` ein (Kette) und legt seine Fehler zusaetzlich in `BananaForever.errors` ab.
