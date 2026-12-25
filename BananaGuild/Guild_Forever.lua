@@ -262,6 +262,8 @@ do
     -- aeltere Fassung speicherte "true" fuer den Fenster-Modus: neu anfangen (automatisch, dann Mitsenden, dann Fenster)
     local BG = G.BananaGuild
     if BG and BG.db and BG.db.foreverClickPost == true then BG.db.foreverClickPost = nil end
+    -- Standard: Fenster zum Anklicken (der Spieler waehlt selbst per /bgfe mode auto|hook|popup)
+    if BG and BG.db and BG.db.foreverClickPost == nil and not BG.db.foreverModeSet then BG.db.foreverClickPost = "popup" end
     hook.Install()
   end)
 end
@@ -477,9 +479,18 @@ G.SlashCmdList["BGFE"] = function(msg)
     DEFAULT_CHAT_FRAME:AddMessage("BananaGuild rank-Test: " .. tostring(ok) .. " " .. tostring(err) .. " (Details: /bgfe, Protokoll)")
     return
   end
+  local _, _, md = string.find(msg or "", "^mode%s+(%S+)")
+  if md == "auto" or md == "hook" or md == "popup" then
+    if G.BananaGuild and G.BananaGuild.db then
+      G.BananaGuild.db.foreverClickPost = (md ~= "auto") and md or nil
+      G.BananaGuild.db.foreverModeSet = true
+    end
+    DEFAULT_CHAT_FRAME:AddMessage("BananaGuild: Gildensuche-Modus = " .. md .. " (popup = Fenster zum Anklicken, hook = beim naechsten Klick/Taste, auto = automatisch senden)")
+    return
+  end
   if msg == "auto" then
     -- automatische Beitraege wieder versuchen (Klick-Modus aus)
-    if G.BananaGuild and G.BananaGuild.db then G.BananaGuild.db.foreverClickPost = nil end
+    if G.BananaGuild and G.BananaGuild.db then G.BananaGuild.db.foreverClickPost = nil G.BananaGuild.db.foreverModeSet = true end
     DEFAULT_CHAT_FRAME:AddMessage("BananaGuild: Modus zurueckgesetzt, der naechste Beitrag wird wieder automatisch gesendet und geprueft")
     return
   end
