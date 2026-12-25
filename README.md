@@ -54,10 +54,11 @@ Diese Funktionen sind im Forever-Client vorerst ohne Wirkung oder liefern leere 
 4. Erwartet: Das Addon laedt, `/bb` antwortet, nach kurzer Zeit kommen die Bestaende der Bank-Chars per Gildenkanal an (`/bb status`).
 5. Fehlertext aus `/bbfe` kopieren und schicken.
 
-### Dieselbe Ordner-Kopie im 1.12er Client
+### Ein Ordner fuer beide Clients
 Alle Dateien laufen in Lua 5.0 und 5.1 (geprueft mit dem Lua-5.0.3-Compiler). Im 1.12er Client schaltet sich `Compat_Forever.lua` selbst ab.
-Einzige Anpassung: die erste Zeile von `BananaBank.toc` im 1.12er Ordner auf `## Interface: 11200` setzen (oder im Addon-Menue
-"Load out of date AddOns" anhaken). Im Forever-Ordner bleibt `## Interface: 16001`.
+Die Interface-Nummer waehlt der Client ueber die Dateinamen: der 1.12er Client liest nur `BananaBank.toc` (`## Interface: 11200`),
+der Forever-Client bevorzugt `BananaBank_Mainline.toc` / `BananaBank_Camelot.toc` (`## Interface: 16001`). Der Ordner kann also
+unveraendert in beide Clients kopiert werden. Nach Aenderungen an der Dateiliste `tools/sync_toc.sh` ausfuehren.
 
 ## BananaLoot und BananaLoot Raider (Forever-Fassung)
 
@@ -120,6 +121,7 @@ Was angepasst ist:
 * Keine Blizzard-Funktion wird ersetzt: Einladen wird per `hooksecurefunc` mitgelesen, der Welt-Ping-Filter laeuft ueber
   `ChatFrame_AddMessageEventFilter`, der Rechtsklick-Eintrag "In Gilde einladen" ueber `Menu.ModifyMenu`.
 * Minimap-Knopf mit den Massen des Forever-Clients.
+* **Fenster-Skalierung (nur Forever):** Die Top-Level-Dialoge von BananaGuild (Hauptfenster, Stand, Raid nachtragen, Raider, Statistik, Inaktive, Notiz, Befoerdern/Aendern, Support) laufen wie bei BananaBank mit 125 %. `/bgd scale 1.4` (0.8-1.6) bzw. `/bgd scale reset`; Wert in `BananaGuildDB.uiScale`. Die Tabelle `SCALED` in `Compat_Forever.lua` ordnet jedem Fenster seine gespeicherte Variable zu; Toasts, Menues und Tracker bleiben unskaliert, skalierte Fenster sind an den Bildschirm geklemmt.
 * **Gildensuche (Beitraege in /4, /5 ...):** Bestaetigt im echten Client: ein Beitrag, den der Zeitgeber sendet, wird blockiert
   (`ADDON_ACTION_BLOCKED: BananaGuild`), ein Klick darf senden. `Guild_Forever.lua` prueft nach jedem Beitrag, ob er im Kanal erscheint (Echo als `CHAT_MSG_CHANNEL`)
   und arbeitet in drei Stufen (`db.foreverClickPost`):
@@ -145,10 +147,30 @@ noch **nicht im echten Forever-Client getestet** (nur mit einem Forever-Stub: Lu
 5. Mit einem zweiten Client (1.12er BananaGuild) pruefen, ob Presence/Aktivitaet/Daten ankommen (`/bgd who`, `/bgd activity`).
 6. Text aus `/bgfe` und `/bbfe` zurueckschicken.
 
+## BananaCraft (Forever-Fassung)
+
+Ordner `BananaCraft/` ist die Forever-Fassung des Gilden-Rezeptkatalogs (Stand 3.1.0, mit Gildenbank-Reiter). Er wird **nicht von Hand gepflegt**, sondern aus dem 1.12er Repo erzeugt:
+
+    python3 tools/port_bananacraft.py <Pfad zum BananaCraft-Checkout>
+
+(`LUAC50=<luac 5.0.3>` setzen fuer den Lua-5.0-Parse-Test; jeder Patch muss genau einmal passen, sonst bricht das Skript ab.)
+Von Hand gepflegt sind nur `BananaCraft/BananaCraft_Forever.lua` und die gemeinsame `Compat_Forever.lua` (liegt identisch in `BananaBank/`, `BananaGuild/`, `BananaCraft/`).
+
+Was die Forever-Schicht macht:
+- **Berufsfenster:** BananaCraft scannt weiter mit `GetNumTradeSkills`/`GetTradeSkillInfo`/... Gibt es die im Forever-Client nicht, werden sie aus `C_TradeSkillUI` nachgebaut (nur gelernte Rezepte, Reagenzien aus `GetRecipeSchematic`). Zusaetzlich scannt das Addon beim Ereignis `TRADE_SKILL_LIST_UPDATE`.
+- **Sammelberufe (Bergbau/Kraeuterkunde):** `GetNumSkillLines`/`GetSkillLineInfo` aus `GetProfessions`/`GetProfessionInfo`.
+- Dropdown-Menues (andere Argumentreihenfolge), Fluestern ueber die Eingabezeile, Gildenliste ohne Realm, Absender `Name-Realm`, Minimap-Knopf mit den Forever-Massen, Shift-Klick-Link ins Suchfeld per `hooksecurefunc`.
+- Das Symbol der Rezepte wird in Forever nicht mitgespeichert (nur Dateinummern, die ein 1.12er Client nicht darstellen kann).
+- Gildenbank-Reiter: braucht die Forever-Fassung von BananaBank (`BananaBank:GetStock()`).
+
+Test im Forever-Client: Ordner `BananaCraft/` nach `_classic_beta_/Interface/AddOns/` kopieren, `/console scriptErrors 1`, einloggen.
+1. `/bc` oeffnet den Katalog.
+2. Berufsfenster oeffnen, dann `/bcfe`: Diagnose-Fenster zum Kopieren (vorhandene Funktionen von `C_TradeSkillUI`, Beispielrezepte mit Reagenzien, Fertigkeiten). **Diesen Text zurueckschicken**, falls das Scannen nicht klappt.
+3. `/bc scan` bzw. `/bc rescan` und `/bc debug` zeigen, was gescannt wurde. Fehler sammelt `/bbfe`.
 
 ## BananaLootline (Forever-Fassung)
 
-Ordner `BananaLootline/` ist die Forever-Fassung des Gear- und Lootline-Planers BananaLootline (Stand 0.24.6 des 1.12er Repos
+Ordner `BananaLootline/` ist die Forever-Fassung des Gear- und Lootline-Planers BananaLootline (Stand 0.24.7 des 1.12er Repos
 [BananaLootline](https://github.com/BananaForge/BananaLootline)). Wie BananaGuild wird sie **nicht von Hand gepflegt**, sondern erzeugt:
 
     python3 tools/port_bananalootline.py <Pfad zum BananaLootline-Checkout>        # schreibt BananaLootline/ neu

@@ -839,6 +839,14 @@ local function Slash(msg)
 	elseif cmd == "selftest" or cmd == "test" then
 		BG.UI.Show("selftest")
 		BG.SelfTest.Run()
+	elseif cmd == "scale" then
+		if not BB_FOREVER then BG.Print("scale: nur im Forever-Client")
+		else
+			local v = tonumber(rest)
+			if string.lower(rest or "") == "reset" then BG.db.uiScale = nil BBApplyScale("BananaGuildDB")
+			elseif v and v >= 0.8 and v <= 1.6 then BG.db.uiScale = v BBApplyScale("BananaGuildDB") end
+			BG.Print("scale: " .. BBScaleValue("BananaGuildDB") .. " (0.8-1.6, reset)")
+		end
 	elseif cmd == "post" and BB_FOREVER then
 		BG.Recruit.manualPost = true
 		BG.Recruit.PostNow()

@@ -1886,6 +1886,12 @@ function UI:ResetList(view)
       pane.sourceBtn:Hide()
     end
   end
+  -- Ohne Quellen-Knopf hat die Ueberschrift die ganze Breite. Sonst
+  -- bricht "Sinnvolle Verzauberungen" um und die zweite Zeile liegt
+  -- ueber der ersten Gruppe (im Forever-Client sichtbar).
+  if pane.header then
+    pane.header:SetWidth((pane.sourceBtn and pane.sourceBtn:IsShown()) and 220 or 376)
+  end
 end
 
 -- Eine Zeile aus ihrem Listeneintrag befuellen
@@ -2263,6 +2269,7 @@ function UI:ShowDetail(slotKey)
     pane.sourceBtn:SetText(self:SourceButtonText(false))
     pane.sourceBtn:Show()
   end
+  if pane.header then pane.header:SetWidth(220) end
   -- Auch die Daten wegraeumen, nicht nur die Zeilen verstecken. Sonst
   -- kann jeder spaetere RenderList-Aufruf die alte Liste wieder
   -- hervorholen.
