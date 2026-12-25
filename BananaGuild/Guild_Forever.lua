@@ -266,6 +266,65 @@ do
   end)
 end
 
+
+-- ---------------------------------------------------------------- Rang aendern ueber einen sicheren Makro-Knopf
+-- C_GuildInfo.Promote/Demote sind im Forever-Client nur der Blizzard-Oberflaeche erlaubt (ADDON_ACTION_FORBIDDEN, auch bei echtem Klick).
+-- Ein SecureActionButton mit Makrotext "/gpromote Name" (je Schritt eine Zeile) fuehrt den Gildenbefehl ueber Blizzards sicheren Weg aus.
+-- Der Spieler klickt den Knopf selbst. Rueckmeldung: onClick (nach dem Klick) / onCancel.
+local rw
+function G.BBRankMacro(name, up, steps, toName, onClick, onCancel)
+  if G.InCombatLockdown and G.InCombatLockdown() then
+    if onCancel then onCancel() end
+    return false
+  end
+  if not rw then
+    rw = G.BBCreateFrame("Frame", "BananaGuildRankWin", G.UIParent)
+    rw:SetWidth(380) rw:SetHeight(110)
+    rw:SetPoint("TOP", G.UIParent, "TOP", 0, -140)
+    rw:SetFrameStrata("DIALOG")
+    if rw.SetBackdrop then
+      rw:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
+    end
+    rw.text = rw:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    rw.text:SetPoint("TOP", rw, "TOP", 0, -18)
+    rw.text:SetWidth(340)
+    rw.btn = G.BBCreateFrame("Button", "BananaGuildRankBtn", rw, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    rw.btn:SetWidth(150) rw.btn:SetHeight(24)
+    rw.btn:SetPoint("BOTTOMLEFT", rw, "BOTTOMLEFT", 30, 18)
+    rw.btn:SetText("Jetzt ausf\195\188hren")
+    pcall(rw.btn.RegisterForClicks, rw.btn, "LeftButtonUp", "LeftButtonDown")
+    rw.btn:SetAttribute("type", "macro")
+    rw.cancel = G.BBCreateFrame("Button", "BananaGuildRankCancel", rw, "UIPanelButtonTemplate")
+    rw.cancel:SetWidth(150) rw.cancel:SetHeight(24)
+    rw.cancel:SetPoint("BOTTOMRIGHT", rw, "BOTTOMRIGHT", -30, 18)
+    rw.cancel:SetText("Abbrechen")
+    rw.btn:SetScript("PostClick", function()
+      rw:Hide()
+      local cb = rw.onClick
+      rw.onClick = nil rw.onCancel = nil
+      flog("Rang-Makro geklickt: " .. tostring(rw.macro))
+      if cb then pcall(cb) end
+    end)
+    rw.cancel:SetScript("OnClick", function()
+      rw:Hide()
+      local cb = rw.onCancel
+      rw.onClick = nil rw.onCancel = nil
+      if cb then pcall(cb) end
+    end)
+  end
+  local cmd = up and "/gpromote " or "/gdemote "
+  local macro = ""
+  for i = 1, steps or 1 do macro = macro .. cmd .. name .. "\n" end
+  rw.macro = macro
+  rw.btn:SetAttribute("macrotext", macro)
+  rw.text:SetText((up and "Bef\195\182rdern: " or "Degradieren: ") .. name .. " > " .. tostring(toName) .. " (" .. tostring(steps or 1) .. " Schritt(e))")
+  rw.onClick = onClick rw.onCancel = onCancel
+  rw:Show()
+  flog("Rang-Fenster: " .. string.gsub(macro, "\n", " | "))
+  return true
+end
+
 -- ---------------------------------------------------------------- Diagnose: /bgfe
 local win, edit
 local function showText(text)

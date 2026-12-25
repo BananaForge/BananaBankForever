@@ -360,11 +360,17 @@ local function Tick(input)
 			Done(cur, false, info.rank)
 			return
 		end
-		if BB_FOREVER and not input then
-			if not cur.needHint then cur.needHint = true Note(BG.T("fe_need_click", cur.name)) end
+		if BB_FOREVER and BBRankMacro then
+			-- C_GuildInfo.Promote/Demote sind fuer Addons gesperrt (ADDON_ACTION_FORBIDDEN): ein sicherer Knopf fuehrt /gpromote bzw. /gdemote als Makro aus
+			if not cur.macroAsked then
+				cur.macroAsked = true
+				cur.steps = math.abs(cur.toIdx - idx)
+				BBRankMacro(cur.name, up, cur.steps, cur.to,
+					function() cur.wait = true cur.macro = true cur.t0 = GetTime() cur.poll = GetTime() if GuildRoster then GuildRoster() end end,
+					function() Done(cur, false, info.rank) end)
+			end
 			return
 		end
-		cur.needHint = nil
 		cur.wait = true
 		cur.lastIdx = idx
 		cur.t0 = GetTime()
@@ -377,7 +383,10 @@ local function Tick(input)
 		end
 		if GuildRoster then GuildRoster() end
 	else
-		if idx ~= cur.lastIdx then
+		if cur.macro then
+			if GetTime() - cur.t0 > 6 + 3 * (cur.steps or 1) then Done(cur, false, info.rank)
+			elseif GetTime() - cur.poll >= 2 then cur.poll = GetTime() if GuildRoster then GuildRoster() end end
+		elseif idx ~= cur.lastIdx then
 			cur.wait = false -- the rank changed: next step (or done) on the next tick
 			Promo.Refresh()
 		elseif GetTime() - cur.t0 > 15 then
