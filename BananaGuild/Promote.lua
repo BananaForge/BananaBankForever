@@ -330,7 +330,7 @@ local function Done(cur, ok, rankNow)
 end
 
 -- one tick per second
-local function Tick()
+local function Tick(input)
 	if not Promo.cur then
 		local q = table.remove(Promo.queue, 1)
 		if not q then return end
@@ -360,6 +360,11 @@ local function Tick()
 			Done(cur, false, info.rank)
 			return
 		end
+		if BB_FOREVER and not input then
+			if not cur.needHint then cur.needHint = true Note(BG.T("fe_need_click", cur.name)) end
+			return
+		end
+		cur.needHint = nil
 		cur.wait = true
 		cur.lastIdx = idx
 		cur.t0 = GetTime()
@@ -385,7 +390,8 @@ local function Tick()
 end
 
 BG.OnLogin(function()
-	BG.Ticker("promorun", 1, Tick)
+	Promo.Tick = Tick
+	BG.Ticker("promorun", 1, function() Tick() end)
 	-- reminder: once per day, only for people who may promote
 	BG.After(40, function() Promo.Remind() end)
 	BG.Ticker("promoremind", 300, function() Promo.Remind() end)

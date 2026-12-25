@@ -262,6 +262,7 @@ function G.BBCreateFrame(ftype, name, parent, template, id)
     if not ok then error(f, 2) end
   end
   f = patchFrame(f)
+  if G.BBFrameHook and (ftype == "Button" or ftype == "CheckButton") then pcall(G.BBFrameHook, f, name) end
   local sd = name and parent == G.UIParent and G.BBScaled[name]
   if sd and f.SetScale then
     f:SetScale(G.BBScaleValue(sd ~= 1 and sd or nil))

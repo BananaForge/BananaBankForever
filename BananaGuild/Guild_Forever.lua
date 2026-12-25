@@ -189,6 +189,10 @@ function hook.Queue(msg, id, inst)
 end
 
 local function fire()
+  -- wartender Schritt von Befoerdern/Degradieren: darf nur mit einer Eingabe des Spielers laufen
+  local BGp = G.BananaGuild
+  local P = BGp and BGp.Promo
+  if P and P.Tick and (P.cur or table.getn(P.queue) > 0) then pcall(P.Tick, true) end
   local w = hook.want
   if not w then return end
   local BG = G.BananaGuild
@@ -217,6 +221,11 @@ function hook.Install()
   end
   hook.names = ok
   flog("Klick-Mitsenden eingehaengt in: " .. table.concat(ok, ", "))
+end
+
+-- jeder Klick auf einen BananaGuild-Knopf zaehlt als Eingabe (Knopf-Klick = Hardware-Ereignis)
+G.BBFrameHook = function(f, name)
+  if name and string.sub(name, 1, 11) == "BananaGuild" and f.HookScript then pcall(f.HookScript, f, "OnClick", fire) end
 end
 
 -- erst einhaengen, wenn BananaGuild geladen ist

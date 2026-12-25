@@ -210,6 +210,29 @@ patch("Core.lua",
 		end
 	elseif cmd == "post" and BB_FOREVER then""")
 
+
+# Promote: Rang aendern darf im Forever-Client nur mit einer Eingabe des Spielers laufen (Zeitgeber wird mit ADDON_ACTION_BLOCKED gesperrt).
+# Der Zeitgeber ruft Tick() ohne Eingabe auf und wartet; Guild_Forever.lua ruft Tick(true) bei Klicks/Tasten auf.
+patch("Promote.lua",
+"""local function Tick()
+	if not Promo.cur then""",
+"""local function Tick(input)
+	if not Promo.cur then""")
+patch("Promote.lua",
+"""		cur.wait = true
+		cur.lastIdx = idx""",
+"""		if BB_FOREVER and not input then
+			if not cur.needHint then cur.needHint = true Note(BG.T("fe_need_click", cur.name)) end
+			return
+		end
+		cur.needHint = nil
+		cur.wait = true
+		cur.lastIdx = idx""")
+patch("Promote.lua",
+"""	BG.Ticker("promorun", 1, Tick)""",
+"""	Promo.Tick = Tick
+	BG.Ticker("promorun", 1, function() Tick() end)""")
+
 # SelfTest: der Eintrag im Rechtsklick-Menue wird in Forever ueber Menu.ModifyMenu gesetzt (nicht ueber UnitPopupButtons)
 patch("SelfTest.lua",
 """	-- 11. chat menu
@@ -293,6 +316,8 @@ de.fe_click_post = "Jetzt posten"
 en.fe_click_post = "Post now"
 de.fe_click_later = "Später"
 en.fe_click_later = "Later"
+de.fe_need_click = "Rang von %s: naechster Schritt wartet auf deinen Klick (irgendein BananaGuild-Knopf oder eine Taste)."
+en.fe_need_click = "Rank of %s: next step waits for your click (any BananaGuild button or a key)."
 de.fe_post_sent = "Beitrag gesendet"
 en.fe_post_sent = "Post sent"
 de.fe_post_blocked = "Beitrag wartet auf deinen naechsten Klick."

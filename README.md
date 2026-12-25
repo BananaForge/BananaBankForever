@@ -122,6 +122,7 @@ Was angepasst ist:
   `ChatFrame_AddMessageEventFilter`, der Rechtsklick-Eintrag "In Gilde einladen" ueber `Menu.ModifyMenu`.
 * Minimap-Knopf mit den Massen des Forever-Clients.
 * **Fenster-Skalierung (nur Forever):** Die Top-Level-Dialoge von BananaGuild (Hauptfenster, Stand, Raid nachtragen, Raider, Statistik, Inaktive, Notiz, Befoerdern/Aendern, Support) laufen wie bei BananaBank mit 125 %. `/bgd scale 1.4` (0.8-1.6) bzw. `/bgd scale reset`; Wert in `BananaGuildDB.uiScale`. Die Tabelle `SCALED` in `Compat_Forever.lua` ordnet jedem Fenster seine gespeicherte Variable zu; Toasts, Menues und Tracker bleiben unskaliert, skalierte Fenster sind an den Bildschirm geklemmt.
+* **Rang aendern (Befoerdern/Degradieren):** Im Forever-Client sperrt der Client `C_GuildInfo.Promote/Demote` fuer Zeitgeber (`ADDON_ACTION_BLOCKED`, Meldung "only available to the Blizzard UI"). Darum wartet jeder Schritt auf eine Eingabe: ein Klick auf einen BananaGuild-Knopf (`BBFrameHook` in `Compat_Forever.lua`) oder die Taste/den Klick der Gildensuche-Haken fuehrt ihn aus (`Promo.Tick(true)`). Ein Rang pro Eingabe; bei mehreren Raengen meldet der Chat "naechster Schritt wartet auf deinen Klick". Ungetestet im echten Client.
 * **Gildensuche (Beitraege in /4, /5 ...):** Bestaetigt im echten Client: ein Beitrag, den der Zeitgeber sendet, wird blockiert
   (`ADDON_ACTION_BLOCKED: BananaGuild`), ein Klick darf senden. `Guild_Forever.lua` prueft nach jedem Beitrag, ob er im Kanal erscheint (Echo als `CHAT_MSG_CHANNEL`)
   und arbeitet in drei Stufen (`db.foreverClickPost`):
