@@ -2966,6 +2966,7 @@ end
 
 local function UpdateMinimapButtonPosition(angle)
     local radius = 80
+    if BB_FOREVER and Minimap and Minimap.GetWidth then radius = Minimap:GetWidth() / 2 + 10 end
     local rad = angle * (math.pi / 180)
     local x = math.cos(rad) * radius
     local y = math.sin(rad) * radius

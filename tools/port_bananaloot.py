@@ -97,6 +97,16 @@ patch("loot", "BananaLootTest.lua",
       """    if BL_ChatHook == TestSendChatMessage then BL_ChatHook = nil end
     if BL_AddonHook == TestSendAddonMessage then BL_AddonHook = nil end""")
 
+
+# Minimap-Button: im Forever-Client ist die Minimap rund und groesser/anders skaliert -> Radius aus der Minimap-Breite
+for _src, _f in (("loot", "BananaLootExtra.lua"), ("raider", "BananaLootRaiderUI.lua")):
+    patch(_src, _f,
+          """    local radius = 80
+""",
+          """    local radius = 80
+    if BB_FOREVER and Minimap and Minimap.GetWidth then radius = Minimap:GetWidth() / 2 + 10 end
+""")
+
 # ---------------------------------------------------------------- .toc
 TOC = """## Interface: 16001
 ## Title: {title}
