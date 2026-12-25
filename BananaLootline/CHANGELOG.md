@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen an BananaLootline. Neueste Version oben.
 
+## 0.24.7
+
+- **Statgewichte: Hoch- und Runter-Knöpfe.** Neben jedem Eingabefeld sitzen jetzt zwei Pfeile. Ein Klick ändert den Wert um 0,1 (bei Rüstung, Leben, Mana und Blockwert um 0,01), Shift-Klick um das Zehnfache. Der Wert geht nie unter 0. Wie bisher wird erst mit „Übernehmen“ gespeichert.
+- **Statgewichte: nichts überlappt mehr.** Das Menü zeigte fest 30 Zeilen; die untersten liefen über den Hinweistext und die Knöpfe. Die Zahl der Zeilen richtet sich jetzt nach der Fensterhöhe, das Mausrad blättert, eine schmale Leiste rechts zeigt die Position.
+- **Extras:** lange Hinweise („Einmal zum Klassenlehrer gehen …“, „Letzter Besuch …“) stehen auf mehreren Zeilen statt übereinander (Forever-Client) bzw. abgeschnitten (1.12).
+- **Überschrift „Sinnvolle Verzauberungen“** bricht nicht mehr um und liegt nicht mehr über der ersten Gruppe.
+
 ## 0.24.6
 
 - **„Per item" zeigt alle Upgrades, scrollbar.** Bisher standen dort höchstens sechs Vorschläge, und bei aktivem Quellenfilter wurden nur die 40 besten Kandidaten überhaupt geprüft — ein Jäger auf Stufe 60 sah für seine Distanzwaffe genau ein Upgrade. Jetzt kommen bis zu 100 Vorschläge pro Platz; das Mausrad oder die Bildlaufleiste blättert, oben rechts steht „23 gefunden 1-6".

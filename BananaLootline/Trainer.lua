@@ -385,6 +385,7 @@ local X = BLL.Extras
 
 local WIDTH = 270
 local ROWS, ROW_H = 44, 14
+X.WRAP = 42   -- Zeichen pro Hinweiszeile
 X.MAX_LEVELS = 5
 
 function X:Init()
@@ -465,6 +466,7 @@ function X:Init()
     local t = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     t:SetPoint("LEFT", r, "LEFT", 16, 0)
     t:SetPoint("RIGHT", r, "RIGHT", -70, 0)
+    t:SetHeight(ROW_H)   -- genau eine Zeile, auch im Forever-Client
     t:SetJustifyH("LEFT")
     r.text = t
     local rt = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -534,6 +536,21 @@ function X:Entries()
     add({ kind = "head", key = key, text = text, right = right, open = open })
     return open
   end
+  -- Lange Hinweise auf mehrere Zeilen verteilen: eine Zeile ist nur
+  -- ROW_H hoch. Der Forever-Client bricht sonst innerhalb der Zeile um
+  -- und der Text liegt ueber den Nachbarzeilen, 1.12 schneidet ab.
+  local function note(text)
+    local line = ""
+    for w in BBgfind(text, "%S+") do
+      if line ~= "" and string.len(line) + 1 + string.len(w) > X.WRAP then
+        add({ kind = "line", text = "|cff888888" .. line .. "|r" })
+        line = w
+      else
+        line = (line == "") and w or (line .. " " .. w)
+      end
+    end
+    if line ~= "" then add({ kind = "line", text = "|cff888888" .. line .. "|r" }) end
+  end
   local function spell(e, dim)
     add({ kind = "line", spell = e, text = (dim and "|cffaaaaaa" or "|cffffffff") .. e.n .. "|r"
       .. (e.r and (" |cff777777" .. e.r .. "|r") or "") })
@@ -542,7 +559,7 @@ function X:Entries()
   add({ kind = "title", text = "|cffffd100" .. L["TR_CLASS"] .. "|r" })
   local c = T:ClassStatus()
   if not c then
-    add({ kind = "line", text = "|cff888888" .. L["TR_NOVISIT"] .. "|r" })
+    note(L["TR_NOVISIT"])
   else
     local n = table.getn(c.now)
     if n > 0 then
@@ -563,14 +580,14 @@ function X:Entries()
         for _, e in ipairs(c.later[l]) do spell(e, true) end
       end
     end
-    add({ kind = "line", text = "|cff888888" .. string.format(L["TR_VISIT"], c.visit.level or 0, c.visit.zone or "?") .. "|r" })
+    note(string.format(L["TR_VISIT"], c.visit.level or 0, c.visit.zone or "?"))
   end
 
   add({ kind = "gap" })
   add({ kind = "title", text = "|cffffd100" .. L["TR_PROF"] .. "|r" })
   local profs = T:ProfStatus()
   if table.getn(profs) == 0 then
-    add({ kind = "line", text = "|cff888888" .. L["TR_PROF_NOVISIT"] .. "|r" })
+    note(L["TR_PROF_NOVISIT"])
   end
   for _, p in ipairs(profs) do
     local n = table.getn(p.now)
@@ -650,6 +667,8 @@ function X:Refresh()
         r.spell = e.spell
         r.text:SetText(e.text or "")
         r.right:SetText(e.right or "")
+        -- Ohne Wert rechts darf der Text die ganze Breite nutzen
+        r.text:SetPoint("RIGHT", r, "RIGHT", e.right and -70 or -2, 0)
         if e.kind == "head" then
           r.sign:SetText(e.open and "|cffffd100-|r" or "|cffffd100+|r")
           r.bg:Show()
