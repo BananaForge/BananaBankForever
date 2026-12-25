@@ -4,7 +4,7 @@
 ## Notes: Master loot addon with chat-based soft reserves and local SR+ bonus - version for the OctoWoW Forever client (same folder also runs in the 1.12 client with Interface 11200).
 ## Notes-deDE: Masterloot-Addon mit Chat-Soft-Reserves und lokalem SR+ - Fassung fuer den OctoWoW-Forever-Client (derselbe Ordner laeuft im 1.12er Client mit Interface 11200).
 ## Author: BananaForge
-## Version: 3.76
+## Version: 3.80
 ## SavedVariables: BananaLoot_DB
 ## X-Website: https://github.com/bananaforge/bananabankforever
 

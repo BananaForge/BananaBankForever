@@ -3521,6 +3521,16 @@ SlashCmdList["BCRAFT"] = function(input)
     BCRAFT_CheckMaterials()
     return
   end
+  if cmd == "scale" then
+    -- Fenstergroesse (Standard 1.25), nur im Forever-Client
+    if not (BB_FOREVER and BBApplyScale) then msg("scale: nur im Forever-Client") return end
+    local _, _, arg = string.find(input, "^%S+%s+(%S+)")
+    local v = arg and tonumber(arg)
+    if arg and string.lower(arg) == "reset" then ensureDB().uiScale = nil BBApplyScale("BananaCraftDB")
+    elseif v and v >= 0.8 and v <= 1.6 then ensureDB().uiScale = v BBApplyScale("BananaCraftDB") end
+    msg("scale: " .. BBScaleValue("BananaCraftDB") .. " (0.8-1.6, reset)")
+    return
+  end
 
   if cmd == "help" then
     msg(BCRAFT_L.CMD_HEADER)
@@ -3536,6 +3546,7 @@ SlashCmdList["BCRAFT"] = function(input)
     msg(BCRAFT_L.CMD_SCANBANK)
     msg(BCRAFT_L.CMD_EXPORT)
     msg(BCRAFT_L.CMD_DEBUG)
+    if BB_FOREVER then msg("/bc scale 0.8-1.6 | reset - Fenstergroesse (nur Forever)") end
     msg(BCRAFT_L.CMD_ABOUT)
     msg(BCRAFT_L.CMD_LANG)
     return

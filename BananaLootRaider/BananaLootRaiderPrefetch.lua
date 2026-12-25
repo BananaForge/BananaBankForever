@@ -65,6 +65,13 @@ local function IsKnown(id)
     return GetItemInfo("item:" .. id .. ":0:0:0:0:0:0:0") ~= nil
 end
 
+local SEEN_SECONDS = 90 * 86400   -- so lange gilt ein unbeantwortetes Item als "bereits angefragt" (nicht alle paar Tage erneut fragen)
+local function Seen()
+    BananaLootRaider.EnsureDB()
+    if not BananaLootRaider_DB.prefetchSeen then BananaLootRaider_DB.prefetchSeen = {} end
+    return BananaLootRaider_DB.prefetchSeen
+end
+
 local function Say(de, en)
     local lang = BananaLootRaider.GetLanguage and BananaLootRaider:GetLanguage() or "de"
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99BananaLoot Raider|r: " .. (lang == "en" and en or de))
@@ -111,6 +118,7 @@ worker:SetScript("OnUpdate", function()
     queue[qHead] = nil
     qHead = qHead + 1
     if not IsKnown(id) then
+        Seen()[id] = time()   -- erst bei der echten Anfrage merken (Ausloggen mitten im Lauf verliert nichts)
         pcall(function()
             tip:SetOwner(WorldFrame, "ANCHOR_NONE")
             tip:SetHyperlink("item:" .. id .. ":0:0:0:0:0:0:0")
@@ -140,16 +148,13 @@ function BananaLootRaider:PrefetchZoneItems(zone, verbose)
     for i = qHead, qTail do
         if queue[i] then k = k + 1; fresh[k] = queue[i] end
     end
-    -- dauerhaft merken, was schon angefragt wurde (3 Tage), statt bei jedem Login alles neu
-    BananaLootRaider.EnsureDB()
-    if not BananaLootRaider_DB.prefetchSeen then BananaLootRaider_DB.prefetchSeen = {} end
-    local seen, now = BananaLootRaider_DB.prefetchSeen, time()
+    -- dauerhaft merken, was schon angefragt wurde (90 Tage), statt bei jedem Login alles neu
+    local seen, now = Seen(), time()
     for id in pairs(ids) do
         if not requested[id] then
             requested[id] = true
             local t = seen[id]
-            if not IsKnown(id) and (verbose or not t or (now - t) > 3 * 86400) then
-                seen[id] = now
+            if not IsKnown(id) and (verbose or not t or (now - t) > SEEN_SECONDS) then
                 k = k + 1; fresh[k] = id
             end
         end
@@ -171,8 +176,19 @@ end
 -- Einzelnes Item sofort beim Server anfragen (fuer Popup/Historie). Pro Item
 -- hoechstens alle 5 Sekunden; force=true (z.B. Maus-Hover) ueberspringt diese Sperre.
 local lastQuery = {}
+-- Unbekannte Items werden dauerhaft nur einmal angefragt (Server kennt sie oft nicht): kein Server-Aufruf bei jedem Hover.
+function BananaLootRaider:ShouldQueryItem(id)
+    if not id or IsKnown(id) then return true end
+    local seen = Seen()
+    local t = seen[id]
+    if t and (time() - t) <= SEEN_SECONDS then return false end
+    seen[id] = time()
+    return true
+end
+
 function BananaLootRaider:QueryItem(id, force)
     if not id or IsKnown(id) then return end
+    if not self:ShouldQueryItem(id) then return end
     local now = GetTime()
     if not force and lastQuery[id] and now - lastQuery[id] < 5 then return end
     lastQuery[id] = now

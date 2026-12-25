@@ -60,7 +60,7 @@ end
 -- Mehrere Banana-Addons (BananaBank, BananaGuild) liefern dieselbe Datei mit: die zuerst geladene Kopie gilt, alle anderen tun nichts.
 if rawget(G, "BB_FOREVER") then return end
 
-BananaForever = { version = "0.8.1", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.8.2", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -261,7 +261,49 @@ function G.BBCreateFrame(ftype, name, parent, template, id)
     ok, f = pcall(origCreateFrame, ftype, name, parent, template, id)
     if not ok then error(f, 2) end
   end
-  return patchFrame(f)
+  f = patchFrame(f)
+  if G.BBFrameHook and (ftype == "Button" or ftype == "CheckButton") then pcall(G.BBFrameHook, f, name) end
+  local sd = name and parent == G.UIParent and G.BBScaled[name]
+  if sd and f.SetScale then
+    f:SetScale(G.BBScaleValue(sd ~= 1 and sd or nil))
+    if f.SetClampedToScreen then f:SetClampedToScreen(true) end
+  end
+  return f
+end
+
+-- Fenster-Skalierung (nur Forever): Standard 125 %, /bb scale bzw. /bgd scale <0.8-1.6>
+-- Wert = Name der gespeicherten Variable, aus der uiScale gelesen wird (1 = BananaBankDB).
+-- Nur Top-Level-Dialoge an UIParent; keine Toasts, Menues, Tracker oder an Blizzard-Fenster angedockte Fenster.
+local BBDB, BGDB, BCDB = "BananaBankDB", "BananaGuildDB", "BananaCraftDB"
+local SCALED = {
+  BananaBankFrame=BBDB, BananaBankExport=BBDB, BananaBankThanks=BBDB, BananaBankAHSell=BBDB, BananaBankInfoEditor=BBDB,
+  BananaBankSaleImport=BBDB, BananaBankNotifyList=BBDB, BananaBankVault=BBDB, BananaBankMove=BBDB, BananaBankHelp=BBDB,
+  BananaBankGzTexts=BBDB, BananaBankLotse=BBDB, BananaBankSendOverview=BBDB, BananaBankPay=BBDB, BananaBankPriceDialog=BBDB,
+  BananaBankQuestEditor=BBDB, BananaBankGoldGoals=BBDB, BananaBankIconPicker=BBDB, BananaBankCloseDlg=BBDB,
+  BananaBankSettings=BBDB, BananaBankBookDlg=BBDB, BananaBankDayWindow=BBDB, BananaBankMemberFrame=BBDB, BananaBankTotalsFrame=BBDB,
+  BananaGuildFrame=BGDB, BananaGuildSupport=BGDB, BananaGuildInactiveWin=BGDB, BananaGuildNoteWin=BGDB,
+  BananaGuildPromoWin=BGDB, BananaGuildChangeWin=BGDB, BananaGuildRaidAdd=BGDB, BananaGuildRaiderWin=BGDB,
+  BananaGuildStandWin=BGDB, BananaGuildStatsWin=BGDB,
+  -- BananaCraft
+  BCRAFT_BrowserFrame=BCDB, BCRAFT_RecipePopup=BCDB, BCRAFT_SettingsFrame=BCDB,
+  BCRAFT_ExportFrame=BCDB, BCRAFT_AltFrame=BCDB, BCRAFT_ThanksFrame=BCDB,
+}
+G.BBScaled = SCALED
+-- dbname optional (Standard BananaBankDB); ungueltige/fehlende Werte -> 1.25
+function G.BBScaleValue(dbname)
+  local db = G[dbname or BBDB]
+  local v = type(db) == "table" and tonumber(db.uiScale)
+  if not v or v < 0.5 or v > 2 then v = 1.25 end
+  return v
+end
+function G.BBApplyScale(dbname)
+  for n, d in pairs(SCALED) do
+    local fr = G[n]
+    if type(fr) == "table" and fr.SetScale and (not dbname or d == dbname or (d == 1 and dbname == BBDB)) then
+      fr:SetScale(G.BBScaleValue(d == 1 and BBDB or d))
+    end
+  end
+  return G.BBScaleValue(dbname)
 end
 
 local OWN = { "BananaBank", "BananaGuild", "BananaLoot", "BananaPresence", "BananaActivity", "BB" }

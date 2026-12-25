@@ -95,3 +95,4 @@ Arbeite auf einem eigenen Branch/Repo, nie auf dem 1.12-Hauptrepo. Antworte auf 
 - Ruf: `GetNumFactions/GetFactionInfo` -> `C_Reputation.GetNumFactions/GetFactionDataByIndex(i)` (Tabelle mit name, reaction, isHeader).
 - Eigene Fehler: die zuerst geladene `Compat_Forever.lua` sammelt nur Fehler mit BananaBank/BananaGuild im Text. Ein weiteres Addon haengt
   sich selbst in `seterrorhandler` ein (Kette) und legt seine Fehler zusaetzlich in `BananaForever.errors` ab.
+- Gilden-Raenge: `C_GuildInfo.Promote/Demote` aus Addon-Code (auch im Klick) -> `ADDON_ACTION_FORBIDDEN` (geschuetzt). Weg: `SecureActionButtonTemplate` mit `type=macro`, `macrotext="/gdemote Name"`; der Spieler klickt den Knopf selbst. `RegisterForClicks("LeftButtonUp","LeftButtonDown")`, Attribute nur ausserhalb des Kampfes setzen.

@@ -41,10 +41,32 @@ do
   if inv then shim("GuildInviteByName", function(name) return inv(name) end) end
   local unin = viaC("C_GuildInfo", "Uninvite")
   if unin then shim("GuildUninviteByName", function(name) return unin(name) end) end
+  -- Befoerdern/Degradieren: moderne Clients nehmen die GUID (17. Rueckgabewert der Gildenliste); sonst der Name
+  local function guidOf(name)
+    local n = G.GetNumGuildMembers and G.GetNumGuildMembers() or 0
+    for i = 1, n do
+      local nm, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, guid = G.GetGuildRosterInfo(i)
+      if nm and string.gsub(nm, "%\-.*$", "") == name then return guid end
+    end
+    return nil
+  end
+  local function rankCall(label, f, name, forceName)
+    local guid = (not forceName) and guidOf(name) or nil
+    flog(label .. "(" .. name .. ") GUID=" .. tostring(guid) .. " " .. (forceName and "[Name erzwungen]" or ""))
+    local ok, err = pcall(f, guid or name)
+    flog(label .. " -> pcall ok=" .. tostring(ok) .. " " .. tostring(err))
+    if not ok and guid then
+      ok, err = pcall(f, name)
+      flog(label .. " mit Name -> pcall ok=" .. tostring(ok) .. " " .. tostring(err))
+    end
+    if not ok then error(err, 0) end
+    return err
+  end
+  G.BBRankCall = rankCall
   local prom = viaC("C_GuildInfo", "Promote")
-  if prom then shim("GuildPromote", function(name) return prom(name) end) end
+  if prom then shim("GuildPromote", function(name) return rankCall("Promote", prom, name) end) end
   local dem = viaC("C_GuildInfo", "Demote")
-  if dem then shim("GuildDemote", function(name) return dem(name) end) end
+  if dem then shim("GuildDemote", function(name) return rankCall("Demote", dem, name) end) end
   -- Rechte: erst das alte globale, sonst C_GuildInfo mit gleichem Namen
   local rights = { "CanGuildInvite", "CanGuildPromote", "CanGuildDemote", "CanGuildRemove", "CanEditPublicNote" }
   for i = 1, table.getn(rights) do
@@ -122,6 +144,10 @@ local wf = G.BBCreateFrame("Frame", "BananaGuildForeverWatch")
 local function reg(ev) pcall(wf.RegisterEvent, wf, ev) end
 reg("CHAT_MSG_CHANNEL") reg("UI_ERROR_MESSAGE") reg("ADDON_ACTION_FORBIDDEN") reg("ADDON_ACTION_BLOCKED")
 wf:SetScript("OnEvent", function(self, ev, a1, a2)
+  if ev ~= "CHAT_MSG_CHANNEL" then
+    flog("EVENT " .. ev .. ": " .. tostring(a1) .. " | " .. tostring(a2))
+    return
+  end
   local p = watch.pending
   if not p then return end
   if ev == "CHAT_MSG_CHANNEL" then
@@ -189,6 +215,10 @@ function hook.Queue(msg, id, inst)
 end
 
 local function fire()
+  -- wartender Schritt von Befoerdern/Degradieren: darf nur mit einer Eingabe des Spielers laufen
+  local BGp = G.BananaGuild
+  local P = BGp and BGp.Promo
+  if P and P.Tick and (P.cur or table.getn(P.queue) > 0) then pcall(P.Tick, true) end
   local w = hook.want
   if not w then return end
   local BG = G.BananaGuild
@@ -219,6 +249,11 @@ function hook.Install()
   flog("Klick-Mitsenden eingehaengt in: " .. table.concat(ok, ", "))
 end
 
+-- jeder Klick auf einen BananaGuild-Knopf zaehlt als Eingabe (Knopf-Klick = Hardware-Ereignis)
+G.BBFrameHook = function(f, name)
+  if name and string.sub(name, 1, 11) == "BananaGuild" and f.HookScript then pcall(f.HookScript, f, "OnClick", fire) end
+end
+
 -- erst einhaengen, wenn BananaGuild geladen ist
 do
   local hf = G.BBCreateFrame("Frame", "BananaGuildForeverHookFrame")
@@ -229,6 +264,98 @@ do
     if BG and BG.db and BG.db.foreverClickPost == true then BG.db.foreverClickPost = nil end
     hook.Install()
   end)
+end
+
+
+-- ---------------------------------------------------------------- Rang aendern ueber einen sicheren Makro-Knopf
+-- C_GuildInfo.Promote/Demote sind im Forever-Client nur der Blizzard-Oberflaeche erlaubt (ADDON_ACTION_FORBIDDEN, auch bei echtem Klick).
+-- Ein SecureActionButton mit Makrotext "/gpromote Name" (je Schritt eine Zeile) fuehrt den Gildenbefehl ueber Blizzards sicheren Weg aus.
+-- Der Spieler klickt den Knopf selbst. Rueckmeldung: onClick (nach dem Klick) / onCancel.
+local rw
+local function rwBuild()
+  rw = G.BBCreateFrame("Frame", "BananaGuildRankWin", G.UIParent)
+  rw:SetWidth(380)
+  rw:SetPoint("TOP", G.UIParent, "TOP", 0, -140)
+  rw:SetFrameStrata("DIALOG")
+  if rw.SetBackdrop then
+    rw:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+      tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
+  end
+  rw.text = rw:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  rw.text:SetPoint("TOP", rw, "TOP", 0, -18)
+  rw.text:SetWidth(340)
+  rw.btns = {}
+  rw.cancel = G.BBCreateFrame("Button", "BananaGuildRankCancel", rw, "UIPanelButtonTemplate")
+  rw.cancel:SetWidth(120) rw.cancel:SetHeight(22)
+  rw.cancel:SetText("Abbrechen")
+  rw.cancel:SetScript("OnClick", function()
+    local cb = rw.onCancel
+    rw.onClick = nil rw.onCancel = nil
+    rw:Hide()
+    if cb then pcall(cb) end
+  end)
+end
+local function rwBtn(k)
+  local b = rw.btns[k]
+  if b then return b end
+  b = G.BBCreateFrame("Button", "BananaGuildRankBtn" .. k, rw, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+  b:SetWidth(300) b:SetHeight(24)
+  pcall(b.RegisterForClicks, b, "LeftButtonUp", "LeftButtonDown")
+  b:SetAttribute("type", "macro")
+  local kk = k
+  b:SetScript("PostClick", function(self)
+    self:Disable()
+    flog("Rang-Makro Schritt " .. kk .. " geklickt: " .. tostring(rw.macro))
+    local cb = rw.onClick
+    if cb then pcall(cb, kk) end
+  end)
+  rw.btns[k] = b
+  return b
+end
+
+-- steps = Zahl der Raenge; ein Knopf je Schritt (nur der naechste ist anklickbar), das Fenster bleibt bis zum Ende offen
+function G.BBRankMacro(name, up, steps, toName, onClick, onCancel)
+  if G.InCombatLockdown and G.InCombatLockdown() then
+    if onCancel then onCancel() end
+    return false
+  end
+  if not rw then rwBuild() end
+  steps = steps or 1
+  if steps < 1 then steps = 1 end
+  local cmd = up and "/gpromote " or "/gdemote "
+  rw.macro = cmd .. name
+  for k = 1, table.getn(rw.btns) do rw.btns[k]:Hide() end
+  for k = 1, steps do
+    local b = rwBtn(k)
+    b:SetAttribute("macrotext", cmd .. name)
+    b:SetText((up and "Schritt " or "Schritt ") .. k .. " von " .. steps .. ": " .. (up and "bef\195\182rdern" or "degradieren"))
+    b:ClearAllPoints()
+    b:SetPoint("TOP", rw, "TOP", 0, -48 - (k - 1) * 28)
+    b:Show()
+    if k == 1 then b:Enable() else b:Disable() end
+  end
+  rw.steps = steps
+  rw.next = 1
+  rw.cancel:ClearAllPoints()
+  rw.cancel:SetPoint("BOTTOM", rw, "BOTTOM", 0, 14)
+  rw:SetHeight(48 + steps * 28 + 46)
+  rw.text:SetText((up and "Bef\195\182rdern: " or "Degradieren: ") .. name .. " > " .. tostring(toName))
+  rw.onClick = onClick rw.onCancel = onCancel
+  rw:Show()
+  flog("Rang-Fenster: " .. rw.macro .. " x" .. steps)
+  return true
+end
+
+-- der Rang hat sich geaendert: naechsten Knopf freigeben
+function G.BBRankAdvance()
+  if not rw or not rw:IsShown() then return end
+  rw.next = (rw.next or 1) + 1
+  local b = rw.btns[rw.next]
+  if b and rw.next <= (rw.steps or 0) then b:Enable() end
+end
+
+function G.BBRankClose()
+  if rw then rw.onClick = nil rw.onCancel = nil rw:Hide() end
 end
 
 -- ---------------------------------------------------------------- Diagnose: /bgfe
@@ -342,6 +469,14 @@ end
 
 G.SLASH_BGFE1 = "/bgfe"
 G.SlashCmdList["BGFE"] = function(msg)
+  local _, _, rk, rn, rd, rf = string.find(msg or "", "^(rank)%s+(%S+)%s+(%S+)%s*(%S*)")
+  if rk then
+    -- Test direkt aus dem Befehl (Eingabe des Spielers): /bgfe rank Name up|down [name]
+    local f = (rd == "up") and G.C_GuildInfo.Promote or G.C_GuildInfo.Demote
+    local ok, err = pcall(G.BBRankCall, rd, f, rn, rf == "name")
+    DEFAULT_CHAT_FRAME:AddMessage("BananaGuild rank-Test: " .. tostring(ok) .. " " .. tostring(err) .. " (Details: /bgfe, Protokoll)")
+    return
+  end
   if msg == "auto" then
     -- automatische Beitraege wieder versuchen (Klick-Modus aus)
     if G.BananaGuild and G.BananaGuild.db then G.BananaGuild.db.foreverClickPost = nil end

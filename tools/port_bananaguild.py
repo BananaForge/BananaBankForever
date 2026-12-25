@@ -196,6 +196,65 @@ patch("Core.lua",
 		BG.Recruit.manualPost = nil
 	elseif cmd == "recruit" then""")
 
+
+# Core: /bgd scale <0.8-1.6> | reset (Fenster-Skalierung, nur Forever; der Wert steht in BananaGuildDB.uiScale)
+patch("Core.lua",
+"""	elseif cmd == "post" and BB_FOREVER then""",
+"""	elseif cmd == "scale" then
+		if not BB_FOREVER then BG.Print("scale: nur im Forever-Client")
+		else
+			local v = tonumber(rest)
+			if string.lower(rest or "") == "reset" then BG.db.uiScale = nil BBApplyScale("BananaGuildDB")
+			elseif v and v >= 0.8 and v <= 1.6 then BG.db.uiScale = v BBApplyScale("BananaGuildDB") end
+			BG.Print("scale: " .. BBScaleValue("BananaGuildDB") .. " (0.8-1.6, reset)")
+		end
+	elseif cmd == "post" and BB_FOREVER then""")
+
+
+# Promote: Rang aendern darf im Forever-Client nur mit einer Eingabe des Spielers laufen (Zeitgeber wird mit ADDON_ACTION_BLOCKED gesperrt).
+# Der Zeitgeber ruft Tick() ohne Eingabe auf und wartet; Guild_Forever.lua ruft Tick(true) bei Klicks/Tasten auf.
+patch("Promote.lua",
+"""local function Tick()
+	if not Promo.cur then""",
+"""local function Tick(input)
+	if not Promo.cur then""")
+patch("Promote.lua",
+"""		cur.wait = true
+		cur.lastIdx = idx""",
+"""		if BB_FOREVER and BBRankMacro then
+			-- C_GuildInfo.Promote/Demote sind fuer Addons gesperrt (ADDON_ACTION_FORBIDDEN): ein sicherer Knopf fuehrt /gpromote bzw. /gdemote als Makro aus
+			if not cur.macroAsked then
+				cur.macroAsked = true
+				-- ein Fenster fuer alle Schritte; je Rang ein Knopf, ein Klick = ein Rang (mehrere Zeilen in einem Makro fuehrt der Client nicht aus)
+				BBRankMacro(cur.name, up, math.abs(cur.toIdx - idx), cur.to,
+					function() cur.wait = true cur.macro = true cur.lastIdx = (BG.roster[cur.name] and BG.roster[cur.name].rankIndex or idx) cur.t0 = GetTime() cur.poll = GetTime() if GuildRoster then GuildRoster() end end,
+					function() Done(cur, false, info.rank) end)
+			end
+			return
+		end
+		cur.wait = true
+		cur.lastIdx = idx""")
+patch("Promote.lua",
+"""	else
+		if idx ~= cur.lastIdx then""",
+"""	else
+		if cur.macro then
+			if idx ~= cur.lastIdx then cur.wait = false cur.macro = nil if BBRankAdvance then BBRankAdvance() end Promo.Refresh()
+			elseif GetTime() - cur.t0 > 10 then Done(cur, false, info.rank)
+			elseif GetTime() - cur.poll >= 2 then cur.poll = GetTime() if GuildRoster then GuildRoster() end end
+		elseif idx ~= cur.lastIdx then""")
+patch("Promote.lua",
+"""	BG.Ticker("promorun", 1, Tick)""",
+"""	Promo.Tick = Tick
+	BG.Ticker("promorun", 1, function() Tick() end)""")
+
+patch("Promote.lua",
+"""local function Done(cur, ok, rankNow)
+	Promo.busy[cur.name] = nil""",
+"""local function Done(cur, ok, rankNow)
+	if BBRankClose then BBRankClose() end
+	Promo.busy[cur.name] = nil""")
+
 # SelfTest: der Eintrag im Rechtsklick-Menue wird in Forever ueber Menu.ModifyMenu gesetzt (nicht ueber UnitPopupButtons)
 patch("SelfTest.lua",
 """	-- 11. chat menu
@@ -279,6 +338,8 @@ de.fe_click_post = "Jetzt posten"
 en.fe_click_post = "Post now"
 de.fe_click_later = "Später"
 en.fe_click_later = "Later"
+de.fe_need_click = "Rang von %s: naechster Schritt wartet auf deinen Klick (irgendein BananaGuild-Knopf oder eine Taste)."
+en.fe_need_click = "Rank of %s: next step waits for your click (any BananaGuild button or a key)."
 de.fe_post_sent = "Beitrag gesendet"
 en.fe_post_sent = "Post sent"
 de.fe_post_blocked = "Beitrag wartet auf deinen naechsten Klick."

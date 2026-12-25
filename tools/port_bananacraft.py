@@ -153,6 +153,48 @@ patch("BananaPresence.lua",
 	end)
 elseif ChatFrame_OnEvent and not P.hooked then""")
 
+# Fenster-Skalierung (nur Forever): /bc scale 0.8-1.6 | reset. Gilt fuer die in Compat_Forever.lua (SCALED) eingetragenen Fenster.
+patch("BananaCraft.lua",
+"""  if cmd == "checkmats" then
+    BCRAFT_CheckMaterials()
+    return
+  end
+""",
+"""  if cmd == "checkmats" then
+    BCRAFT_CheckMaterials()
+    return
+  end
+  if cmd == "scale" then
+    -- Fenstergroesse (Standard 1.25), nur im Forever-Client
+    if not (BB_FOREVER and BBApplyScale) then msg("scale: nur im Forever-Client") return end
+    local _, _, arg = string.find(input, "^%S+%s+(%S+)")
+    local v = arg and tonumber(arg)
+    if arg and string.lower(arg) == "reset" then ensureDB().uiScale = nil BBApplyScale("BananaCraftDB")
+    elseif v and v >= 0.8 and v <= 1.6 then ensureDB().uiScale = v BBApplyScale("BananaCraftDB") end
+    msg("scale: " .. BBScaleValue("BananaCraftDB") .. " (0.8-1.6, reset)")
+    return
+  end
+""")
+patch("BananaCraft.lua",
+"""    msg(BCRAFT_L.CMD_DEBUG)
+""",
+"""    msg(BCRAFT_L.CMD_DEBUG)
+    if BB_FOREVER then msg("/bc scale 0.8-1.6 | reset - Fenstergroesse (nur Forever)") end
+""")
+# Fenster neben dem Katalog: Breite und Lage in Bildschirmeinheiten rechnen, weil Katalog und Detailfenster skaliert sind
+patch("BananaCraft_Browser.lua",
+"""  local w = win:GetWidth()
+  win:ClearAllPoints()
+  if type(screenW)""",
+"""  local w = win:GetWidth()
+  if BB_FOREVER and type(fl) == "number" and type(fr) == "number" and type(w) == "number" then
+    local fs = f:GetScale() or 1
+    fl, fr = fl * fs, fr * fs
+    w = w * (win:GetScale() or 1)
+  end
+  win:ClearAllPoints()
+  if type(screenW)""")
+
 TOC_HEAD = """## Interface: 16001
 ## Title: |cffffd100BananaCraft|r |cff66ccff(Forever)|r
 ## Title-deDE: |cffffd100BananaCraft|r |cff66ccff(Forever)|r
