@@ -12,7 +12,14 @@ G.BLF_LOADED = true
 local function flog(s) if G.BBFLog then G.BBFLog(s) end end
 
 -- ================================================================ 1.12er Client: Durchreicher
-if not G.C_ChatInfo then
+-- Forever-Client erkennen: moderne API UND Interface-Nummer > 12000 (ein 1.12er Client, der C_ChatInfo mitbringt, zaehlt nicht)
+local function isForeverClient()
+  if not G.C_ChatInfo then return false end
+  if type(G.GetBuildInfo) ~= "function" then return true end
+  local _, _, _, iface = G.GetBuildInfo()
+  return (tonumber(iface) or 0) > 12000
+end
+if not isForeverClient() then
   G.BLNorm = function(n) return n end
   -- BL_ChatHook / BL_AddonHook: der Testlauf von BananaLoot leitet Ausgaben hier um (statt globale Funktionen zu ersetzen)
   G.BLSendChatReal = function(msg, chatType, lang, target) return G.SendChatMessage(msg, chatType, lang, target) end

@@ -5,7 +5,14 @@
 local G = _G or getfenv(0)
 
 -- ---------------------------------------------------------------- 1.12er Client: Durchreicher
-if not G.C_ChatInfo then
+-- Forever-Client erkennen: moderne API UND Interface-Nummer > 12000 (ein 1.12er Client, der C_ChatInfo mitbringt, zaehlt nicht)
+local function isForeverClient()
+  if not G.C_ChatInfo then return false end
+  if type(G.GetBuildInfo) ~= "function" then return true end
+  local _, _, _, iface = G.GetBuildInfo()
+  return (tonumber(iface) or 0) > 12000
+end
+if not isForeverClient() then
   G.BBGuildRosterInfo = G.GetGuildRosterInfo
   return
 end
