@@ -112,11 +112,15 @@ end
 -- Rezepte (zum AH-Preis wie zum Gildencrafter-Anspruch): 1. hat dieser Char es schon ueber die Gildenbank
 -- bekommen (laut Buch), dann kein zweites; 2. auf dem eigenen Client: Beruf gescannt, Rezept noch nicht
 -- gelernt, Skill reicht. Berufe und gelernte Rezepte kennt nur der eigene Client, die Bank prueft das Buch.
+BB.RECIPE_CHECK_FROM = 50000   -- Kupfer: Rezept-Regeln nur ueber 5 Gold
 function BB:RecipeBlockText(name, id)
   local e = self.stockCache and self.stockCache[id]
   if not e then return nil end
   local k, sub = self:ResolveCategory(id, e)
   if k ~= "recipe" then return nil end
+  -- guenstige Rezepte (bis 5 Gold Verkaufspreis) ohne diese Pruefungen
+  local price = self:GetPrice(id)
+  if price and price <= BB.RECIPE_CHECK_FROM then return nil end
   local got = self.RecipeReceived and self:RecipeReceived(name, e.n or "")
   if got then return string.format(self.T("RB_RECIPE_OWNED"), BB.Date(got)) end
   if name == self:Me() and sub and self.RecipeUsable then
