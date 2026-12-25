@@ -196,6 +196,20 @@ patch("Core.lua",
 		BG.Recruit.manualPost = nil
 	elseif cmd == "recruit" then""")
 
+
+# Core: /bgd scale <0.8-1.6> | reset (Fenster-Skalierung, nur Forever; der Wert steht in BananaGuildDB.uiScale)
+patch("Core.lua",
+"""	elseif cmd == "post" and BB_FOREVER then""",
+"""	elseif cmd == "scale" then
+		if not BB_FOREVER then BG.Print("scale: nur im Forever-Client")
+		else
+			local v = tonumber(rest)
+			if string.lower(rest or "") == "reset" then BG.db.uiScale = nil BBApplyScale("BananaGuildDB")
+			elseif v and v >= 0.8 and v <= 1.6 then BG.db.uiScale = v BBApplyScale("BananaGuildDB") end
+			BG.Print("scale: " .. BBScaleValue("BananaGuildDB") .. " (0.8-1.6, reset)")
+		end
+	elseif cmd == "post" and BB_FOREVER then""")
+
 # SelfTest: der Eintrag im Rechtsklick-Menue wird in Forever ueber Menu.ModifyMenu gesetzt (nicht ueber UnitPopupButtons)
 patch("SelfTest.lua",
 """	-- 11. chat menu
