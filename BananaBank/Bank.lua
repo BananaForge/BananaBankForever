@@ -1950,9 +1950,11 @@ local function findUnit(name)
     local t = "raid" .. i
     if UnitName(t) == name then return t end
   end
-  for i = 1, 40 do
-    local t = "nameplate" .. i
-    if UnitName(t) == name then return t end
+  if BB_FOREVER then
+    for i = 1, 40 do
+      local t = "nameplate" .. i
+      if UnitName(t) == name then return t end
+    end
   end
   if TargetByName then
     pcall(TargetByName, name, true)
@@ -1970,7 +1972,7 @@ function BB:TradeOffer(name, retry)
     return
   end
   local unit = findUnit(name)
-  if not unit and not retry and GetCVar and SetCVar then
+  if BB_FOREVER and not unit and not retry and GetCVar and SetCVar then
     local okC, old = pcall(GetCVar, "nameplateShowFriends")
     if okC and old and old ~= "1" then
       pcall(SetCVar, "nameplateShowFriends", "1")

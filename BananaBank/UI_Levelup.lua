@@ -152,7 +152,7 @@ function BB:LevelScan()
   local first = not lv.seeded
   local seen = {}
   for i = 1, n do
-    local name, _, _, level = GetGuildRosterInfo(i)
+    local name, _, _, level = BBGuildRosterInfo(i)
     if name and level and level > 0 then
       seen[name] = true
       local old = lv.last[name]

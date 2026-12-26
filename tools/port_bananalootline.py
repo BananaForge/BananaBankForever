@@ -149,29 +149,8 @@ def apply_rules(text):
     return text
 
 
-def port_toc(text):
-    lines = text.splitlines()
-    out, files_started = [], False
-    for ln in lines:
-        if ln.startswith("## Interface:"):
-            out.append("## Interface: 16001")
-            continue
-        if ln.startswith("## Title:"):
-            out.append(ln + " |cff66ccff(Forever)|r")
-            continue
-        if ln.startswith("## Notes:"):
-            out.append(ln + " - Fassung fuer den OctoWoW-Forever-Client (im 1.12er Client mit Interface 11200 nutzbar).")
-            continue
-        if not files_started and ln.strip() and not ln.startswith("##"):
-            files_started = True
-            while out and out[-1] == "":
-                out.pop()
-            out.append("## X-Website: https://github.com/bananaforge/bananabankforever")
-            out.append("")
-            out.append("Compat_Forever.lua")
-            out.append("Lootline_Forever.lua")
-        out.append(ln)
-    return "\n".join(out) + "\n"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sync_addons import make_toc, sync
 
 
 def main():
@@ -185,7 +164,8 @@ def main():
             os.remove(os.path.join(dirpath, fn))
 
     toc = open(os.path.join(SRC, "BananaLootline.toc"), encoding="latin-1").read()
-    open(os.path.join(OUT, "BananaLootline.toc"), "w", encoding="latin-1", newline="\n").write(port_toc(toc))
+    open(os.path.join(OUT, "BananaLootline.toc"), "wb").write(
+        make_toc(toc.encode("latin-1"), ["Compat_Forever.lua", "Lootline_Forever.lua"]))
 
     used = {k: [0] * len(v) for k, v in PATCHES.items()}
     lua_files = []
@@ -235,13 +215,14 @@ def main():
     # Parse-Tests: Lua 5.1 (Forever) und, wenn vorhanden, Lua 5.0 (1.12)
     all_lua = ["Compat_Forever.lua", "Lootline_Forever.lua"] + lua_files
     for exe in [os.environ.get("LUAC51", "luac5.1"), os.environ.get("LUAC50")]:
-        if not exe:
+        if not exe or not shutil.which(exe):
             continue
         for rel in all_lua:
             r = subprocess.run([exe, "-p", os.path.join(OUT, rel)], capture_output=True, text=True)
             if r.returncode != 0:
                 sys.exit("Parse-Fehler (%s): %s\n%s" % (exe, rel, r.stderr))
         print("Parse-Test ok:", exe, len(all_lua), "Dateien")
+    sync(os.path.dirname(os.path.abspath(OUT)), addons=["BananaLootline"])
     print("BananaLootline nach", OUT, "portiert:", len(lua_files), "Lua-Dateien aus der .toc")
 
 

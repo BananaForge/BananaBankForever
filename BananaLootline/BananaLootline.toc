@@ -1,12 +1,11 @@
-## Interface: 16001
-## Title: |cffffcc33Banana|cffffffffLootline |cff66ccff(Forever)|r
-## Notes: Ingame Gear- und Lootline-Planer fuer OctoWoW (Mysteries of Azeroth) - Fassung fuer den OctoWoW-Forever-Client (im 1.12er Client mit Interface 11200 nutzbar).
+## Interface: 11200
+## Title: |cffffcc33Banana|cffffffffLootline
+## Notes: Ingame Gear- und Lootline-Planer fuer OctoWoW (Mysteries of Azeroth)
 ## Author: BananaForge
 ## Version: 0.24.7
 ## OptionalDeps: pfQuest, pfQuest-octo, pfQuest-turtle, BananaRepublik_Partnerguild, AtlasLoot
 ## SavedVariables: BananaLootlineDB, OctoLootlineDB
 ## SavedVariablesPerCharacter: BananaLootlineChar, OctoLootlineChar
-## X-Website: https://github.com/bananaforge/bananabankforever
 
 Compat_Forever.lua
 Lootline_Forever.lua

@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: BananaLoot Raider |cff33ff99(SR/Roll-Sync fuer Raider)|r
+## Notes: Schlankes Begleit-Addon zu BananaLoot fuer Raider (kein Masterloot). Roll-Sync-Popup, geteilte Loot-Historie, SR/unSR-Komfort per Shift-Klick.
+## Author: BananaForge
+## Version: 1.22
+## SavedVariables: BananaLootRaider_DB
+
+Compat_Forever.lua
+Loot_Forever.lua
+BananaLootRaiderTheme.lua
+BananaLootRaiderItemDB.lua
+BananaLootRaiderItemInfoExtra.lua
+BananaLootRaider.lua
+BananaLootRaiderItemTip.lua
+BananaLootRaiderUI.lua
+BananaLootRaiderExtra.lua
+BananaLootRaiderZoneLoot.lua
+BananaLootRaiderPrefetch.lua
+BananaLootRaiderRaidLoot.lua
+BananaLootRaiderCode.lua
+BananaLootRaiderBossData.lua
+BananaLootRaiderBossHelp.lua
+BananaLootRaiderBossTest.lua
+BananaLootRaiderSRList.lua
+BananaLootRaiderRollFor.lua

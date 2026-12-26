@@ -7,7 +7,7 @@ Erzeugt die Forever-Ordner BananaLoot/ und BananaLootRaider/ aus Checkouts der 1
 
 * Die Quellen (1.12er Repos) werden NIE veraendert.
 * Zielordner: Wurzel dieses Repos (dort entstehen BananaLoot/ und BananaLootRaider/).
-* Von Hand gepflegt: tools/Loot_Forever.lua (wird in beide Ordner kopiert) und BananaGuild/Compat_Forever.lua (Quelle der Compat-Datei,
+* Von Hand gepflegt: tools/Loot_Forever.lua (wird in beide Ordner kopiert) und BananaBank/Compat_Forever.lua (Quelle der Compat-Datei,
   wird in beide Ordner kopiert). Alle anderen .lua-Dateien werden aus den Quellen neu geschrieben.
 * Regeln (RULES) gelten fuer alle Dateien, gezielte Aenderungen (PATCHES) muessen GENAU EINMAL passen, sonst bricht das Skript ab
   (damit eine neue BananaLoot-Version nicht still ohne Forever-Anpassung durchrutscht). Patches laufen VOR den Regeln.
@@ -108,32 +108,19 @@ for _src, _f in (("loot", "BananaLootExtra.lua"), ("raider", "BananaLootRaiderUI
 """)
 
 # ---------------------------------------------------------------- .toc
-TOC = """## Interface: 16001
-## Title: {title}
-## Title-deDE: {title}
-## Notes: {notes}
-## Notes-deDE: {notes_de}
-## Author: BananaForge
-## Version: {version}
-## SavedVariables: {saved}
-## X-Website: https://github.com/bananaforge/bananabankforever
-"""
+# Kopf wie im Original, dazu die Forever-Dateien
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sync_addons import make_toc, sync
 ADDONS = [
     dict(key="loot", name="BananaLoot", src=SRC_LOOT,
-         title="BananaLoot |cff33ff99(SoftReserve + SR+)|r |cff66ccff(Forever)|r",
-         notes="Master loot addon with chat-based soft reserves and local SR+ bonus - version for the OctoWoW Forever client (same folder also runs in the 1.12 client with Interface 11200).",
-         notes_de="Masterloot-Addon mit Chat-Soft-Reserves und lokalem SR+ - Fassung fuer den OctoWoW-Forever-Client (derselbe Ordner laeuft im 1.12er Client mit Interface 11200).",
-         saved="BananaLoot_DB", main="BananaLoot.lua",
+         main="BananaLoot.lua",
          docs=["README.md", "CHANGELOG.md", "ANLEITUNG.txt", "LICENSE", "THIRD_PARTY_NOTICES.md"], dirs=["Icons"]),
     dict(key="raider", name="BananaLootRaider", src=SRC_RAIDER,
-         title="BananaLoot Raider |cff33ff99(SR/Roll-Sync fuer Raider)|r |cff66ccff(Forever)|r",
-         notes="Slim companion addon to BananaLoot for raiders (no master loot) - version for the OctoWoW Forever client (same folder also runs in the 1.12 client with Interface 11200).",
-         notes_de="Schlankes Begleit-Addon zu BananaLoot fuer Raider (kein Masterloot) - Fassung fuer den OctoWoW-Forever-Client (derselbe Ordner laeuft im 1.12er Client mit Interface 11200).",
-         saved="BananaLootRaider_DB", main="BananaLootRaider.lua",
+         main="BananaLootRaider.lua",
          docs=["README.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_NOTICES.md"], dirs=["Icons"]),
 ]
 AUTHORED_FROM = {
-    "Compat_Forever.lua": os.path.join(ROOT, "BananaGuild", "Compat_Forever.lua"),
+    "Compat_Forever.lua": os.path.join(ROOT, "BananaBank", "Compat_Forever.lua"),
     "Loot_Forever.lua": os.path.join(HERE, "Loot_Forever.lua"),
 }
 
@@ -174,8 +161,8 @@ def build(a):
     for name, path in AUTHORED_FROM.items():
         shutil.copyfile(path, os.path.join(out, name))
     order = ["Compat_Forever.lua", "Loot_Forever.lua"] + files
-    toc = TOC.format(title=a["title"], notes=a["notes"], notes_de=a["notes_de"], version=version, saved=a["saved"])
-    open(os.path.join(out, a["name"] + ".toc"), "w", encoding="utf-8", newline="\n").write(toc + "\n" + "\n".join(order) + "\n")
+    open(os.path.join(out, a["name"] + ".toc"), "wb").write(make_toc(open(toc_src, "rb").read(), order[:2]))
+    sync(OUT, addons=[a["name"]])
     for d in a["docs"]:
         p = os.path.join(a["src"], d)
         if os.path.exists(p):

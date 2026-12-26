@@ -1,0 +1,37 @@
+## Interface: 16001
+## Title: |cffffcc33Banana|cffffffffLootline
+## Notes: Ingame Gear- und Lootline-Planer fuer OctoWoW (Mysteries of Azeroth)
+## Author: BananaForge
+## Version: 0.24.7
+## OptionalDeps: pfQuest, pfQuest-octo, pfQuest-turtle, BananaRepublik_Partnerguild, AtlasLoot
+## SavedVariables: BananaLootlineDB, OctoLootlineDB
+## SavedVariablesPerCharacter: BananaLootlineChar, OctoLootlineChar
+
+Compat_Forever.lua
+Lootline_Forever.lua
+BananaPresence.lua
+BananaPresenceReg.lua
+Locale.lua
+Data\ItemData.lua
+Data\SourceData.lua
+Data\NpcData.lua
+Data\ZoneNames.lua
+Data\SetData.lua
+Data\ZoneData.lua
+Data\EnchantData.lua
+Data\QuestData.lua
+ItemDB.lua
+SetDB.lua
+EnchantDB.lua
+Weights.lua
+Core.lua
+Phases.lua
+Scanner.lua
+Sources.lua
+Gear.lua
+Candidates.lua
+UI.lua
+MinimapButton.lua
+QuestInfo.lua
+Trainer.lua
+WeightsUI.lua

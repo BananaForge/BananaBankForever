@@ -1,12 +1,12 @@
-## Interface: 16001
-## Title: |cffffd100BananaGuild|r |cff9999ff- Gildenmanager|r |cff66ccff(Forever)|r
-## Title-deDE: |cffffd100BananaGuild|r |cff9999ff- Gildenmanager|r |cff66ccff(Forever)|r
-## Notes: Dashboard for guild leaders & recruiting - version for the OctoWoW Forever client. Needs the 1.12 files of the same folder only in the 1.12 client (set Interface: 11200 there).
-## Notes-deDE: Dashboard fuer Gildenleitung & Recruiting - Fassung fuer den OctoWoW-Forever-Client. Im 1.12er Client dieselbe Ordner-Kopie mit Interface 11200 nutzbar.
+## Interface: 11200
+## Title: |cffffd100BananaGuild|r |cff9999ff- Gildenmanager|r
+## Title-deDE: |cffffd100BananaGuild|r |cff9999ff- Gildenmanager|r
+## Notes: Dashboard for guild leaders & recruiting: addon usage overview, main/twink tracking, raider check, auto recruiting, whisper replies, LFG scanner, activity heatmap.
+## Notes-deDE: Dashboard fuer Gildenleitung & Recruiting: Addon-Uebersicht, Main/Twink-Verwaltung, Auto-Gildensuche, Whisper-Antworten, Gildensuche-Scanner, Aktivitaets-Heatmap.
 ## Author: BananaForge
 ## Version: 2.9.2
 ## SavedVariables: BananaGuildDB
-## X-Website: https://github.com/bananaforge/bananabankforever
+## X-Website: https://github.com/bananaforge/bananaguild
 
 Compat_Forever.lua
 Guild_Forever.lua

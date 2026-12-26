@@ -5,8 +5,13 @@
 -- Der Test sendet NUR auf dem eigenen Prefix BBFT. BBNK (BananaBank) wird nur mitgelesen.
 
 local G = _G or getfenv(0)
-local VERSION = "0.1.1"
-local FOREVER = (G.C_ChatInfo ~= nil) or (G.C_Map ~= nil)
+local VERSION = "0.1.2"
+-- Forever: moderne API UND Interface-Nummer > 12000 (gleiche Erkennung wie Compat_Forever.lua)
+local FOREVER = G.C_ChatInfo ~= nil
+if FOREVER and type(G.GetBuildInfo) == "function" then
+  local _, _, _, iface = G.GetBuildInfo()
+  FOREVER = (tonumber(iface) or 0) > 12000
+end
 local CLIENT = FOREVER and "FOREVER" or "1.12"
 local PFX, PFX_BB = "BBFT", "BBNK"
 

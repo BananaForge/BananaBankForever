@@ -1,12 +1,9 @@
-## Interface: 16001
-## Title: |cffffd100BananaCraft|r |cff66ccff(Forever)|r
-## Title-deDE: |cffffd100BananaCraft|r |cff66ccff(Forever)|r
-## Notes: Guild recipe catalog: professions, recipes, materials and crafters - version for the OctoWoW Forever client. In the 1.12 client the same folder works with Interface: 11200.
-## Notes-deDE: Rezeptkatalog der Gilde: Berufe, Rezepte, Materialien und Crafter - Fassung fuer den OctoWoW-Forever-Client. Im 1.12er Client dieselbe Ordner-Kopie mit Interface 11200 nutzbar.
+## Interface: 11200
+## Title: BananaCraft
+## Notes: Rezeptkatalog der Gilde: Berufe, Rezepte, Materialien und Crafter, mit Tooltips
 ## Author: Lumihunt
 ## Version: 3.1.1
 ## SavedVariables: BananaCraftDB
-## X-Website: https://github.com/bananaforge/bananabankforever
 
 Compat_Forever.lua
 BananaCraft_Forever.lua

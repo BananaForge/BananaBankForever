@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: BananaCraft
+## Notes: Rezeptkatalog der Gilde: Berufe, Rezepte, Materialien und Crafter, mit Tooltips
+## Author: Lumihunt
+## Version: 3.1.1
+## SavedVariables: BananaCraftDB
+
+Compat_Forever.lua
+BananaCraft_Forever.lua
+BananaPresence.lua
+BananaPresenceReg.lua
+BananaActivity.lua
+BananaCraft_Locale.lua
+BananaCraft_RecipeMaps.lua
+BananaCraft_Catalog.lua
+BananaCraft_DeNames.lua
+BananaCraft.lua
+BananaCraft_Browser.lua

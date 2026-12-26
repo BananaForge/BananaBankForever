@@ -195,16 +195,9 @@ patch("BananaCraft_Browser.lua",
   win:ClearAllPoints()
   if type(screenW)""")
 
-TOC_HEAD = """## Interface: 16001
-## Title: |cffffd100BananaCraft|r |cff66ccff(Forever)|r
-## Title-deDE: |cffffd100BananaCraft|r |cff66ccff(Forever)|r
-## Notes: Guild recipe catalog: professions, recipes, materials and crafters - version for the OctoWoW Forever client. In the 1.12 client the same folder works with Interface: 11200.
-## Notes-deDE: Rezeptkatalog der Gilde: Berufe, Rezepte, Materialien und Crafter - Fassung fuer den OctoWoW-Forever-Client. Im 1.12er Client dieselbe Ordner-Kopie mit Interface 11200 nutzbar.
-## Author: Lumihunt
-## Version: {version}
-## SavedVariables: BananaCraftDB
-## X-Website: https://github.com/bananaforge/bananabankforever
-"""
+# .toc: Kopf wie im Original, dazu die Forever-Dateien
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sync_addons import make_toc, sync
 
 def main():
     os.makedirs(OUT, exist_ok=True)
@@ -251,8 +244,9 @@ def main():
     order = ["Compat_Forever.lua", "BananaCraft_Forever.lua"] + files
     if not os.path.exists(os.path.join(OUT, "BananaCraft_Forever.lua")):
         print("WARNUNG: BananaCraft_Forever.lua fehlt im Zielordner")
-    open(os.path.join(OUT, "BananaCraft.toc"), "w", encoding="utf-8", newline="\n").write(
-        TOC_HEAD.format(version=version) + "\n" + "\n".join(order) + "\n")
+    open(os.path.join(OUT, "BananaCraft.toc"), "wb").write(
+        make_toc(open(os.path.join(SRC, "BananaCraft.toc"), "rb").read(), order[:2]))
+    sync(os.path.dirname(os.path.abspath(OUT)), addons=["BananaCraft"])
 
     luac = os.environ.get("LUAC50")
     bad = []

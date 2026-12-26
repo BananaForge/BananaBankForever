@@ -1,11 +1,11 @@
--- BananaBank: Kompatibilitaetsschicht fuer den OctoWoW-Forever-Client (Lua 5.1, moderne API)
+-- Banana-Addons: gemeinsame Kompatibilitaetsschicht fuer den OctoWoW-Forever-Client (Lua 5.1, moderne API)
 -- Wird als ERSTE Datei geladen. Im 1.12er Client macht sie nichts.
 -- Prinzip: der 1.12-Code bleibt, fehlende Alt-Funktionen werden nachgebildet. Blizzard-Funktionen,
 -- die es noch gibt (CreateFrame, getglobal, PlaySound, GetInboxItem), werden NICHT ueberschrieben
 -- (das wuerde Blizzards eigenen Code "tainten"); stattdessen nutzt der BananaBank-Code die
 -- Namen BBCreateFrame, BBGetGlobal, BBPlaySound, BBGetInboxItem, die hier (bzw. im 1.12er Client
 -- als einfache Durchreicher) definiert sind.
--- Neue Datei fuer Forever -> in der .toc ganz oben eintragen.
+-- Vorlage ist BananaBank/Compat_Forever.lua; tools/sync_addons.py kopiert sie in alle anderen Addon-Ordner.
 
 local G = _G or getfenv(0)
 
@@ -18,12 +18,17 @@ local function isForeverClient()
   return (tonumber(iface) or 0) > 12000
 end
 if not isForeverClient() then
-  if G.BBFLog then return end   -- schon von einem anderen Banana-Addon angelegt (gleiche Datei)
+  if G.BBCompat112 then return end   -- schon von einem anderen Banana-Addon angelegt (gleiche Datei)
+  G.BBCompat112 = "0.8.3"
+  -- eine aeltere Kopie in einem anderen Addon-Ordner kann diesen Client faelschlich als Forever erkannt haben: zuruecknehmen
+  G.BB_FOREVER = nil
+  G.BBScaled, G.BBScaleValue, G.BBApplyScale = nil, nil, nil
   G.BBCreateFrame = G.CreateFrame
   G.BBGetGlobal = G.getglobal
   G.BBPlaySound = G.PlaySound
   G.BBGetInboxItem = G.GetInboxItem
   G.BBgfind = string.gfind
+  G.BBGuildRosterInfo = G.GetGuildRosterInfo
   G.BBFauxScroll = function(h, fn) return G.FauxScrollFrame_OnVerticalScroll(h, fn) end
   G.BBClickMail = function(i) if i then return G.ClickSendMailItemButton(i) end return G.ClickSendMailItemButton() end
   G.BBMailTab = function(i) if G.MailFrameTab_OnClick then return G.MailFrameTab_OnClick(i) end end
@@ -57,7 +62,7 @@ if not isForeverClient() then
       sc:SetScrollChild(edit)
       edit:SetScript("OnEscapePressed", function() win:Hide() end)
     end
-    local text = "== BananaBank Protokoll (1.12er Client) ==\n" .. table.concat(logt, "\n")
+    local text = "== Banana-Addons Protokoll (1.12er Client) ==\n" .. table.concat(logt, "\n")
     edit:SetText(text)
     win:Show()
   end
@@ -67,7 +72,7 @@ end
 -- Mehrere Banana-Addons (BananaBank, BananaGuild) liefern dieselbe Datei mit: die zuerst geladene Kopie gilt, alle anderen tun nichts.
 if rawget(G, "BB_FOREVER") then return end
 
-BananaForever = { version = "0.8.2", errors = {}, skipped = {}, log = {} }
+BananaForever = { version = "0.8.3", errors = {}, skipped = {}, log = {} }
 local FE = BananaForever
 G.BB_FOREVER = true
 
@@ -356,6 +361,12 @@ shim("SendAddonMessage", function(prefix, msg, channel, target)
 end)
 
 -- ---------------------------------------------------------------- Gilde
+-- Forever liefert die Namen mit "-Realm"; die Banana-Addons rechnen mit dem blossen Namen
+function G.BBGuildRosterInfo(i)
+  local name, rank, rankIndex, level, class, zone, note, officernote, online, status, classFile = G.GetGuildRosterInfo(i)
+  if name then name = string.gsub(name, "%-.*$", "") end
+  return name, rank, rankIndex, level, class, zone, note, officernote, online, status, classFile
+end
 shim("GuildRoster", function() if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() end end)
 
 -- ---------------------------------------------------------------- Taschen / Items
