@@ -185,7 +185,7 @@ Test im Forever-Client: Ordner `BananaCraft/` nach `_classic_beta_/Interface/Add
 
 ## BananaLootline (Forever-Fassung)
 
-Ordner `BananaLootline/` ist die Forever-Fassung des Gear- und Lootline-Planers BananaLootline (Stand 0.24.7 des 1.12er Repos
+Ordner `BananaLootline/` ist die Forever-Fassung des Gear- und Lootline-Planers BananaLootline (Stand 0.24.8 des 1.12er Repos
 [BananaLootline](https://github.com/BananaForge/BananaLootline)). Wie BananaGuild wird sie **nicht von Hand gepflegt**, sondern erzeugt:
 
     python3 tools/port_bananalootline.py <Pfad zum BananaLootline-Checkout>        # schreibt BananaLootline/ neu

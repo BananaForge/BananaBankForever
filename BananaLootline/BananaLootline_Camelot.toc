@@ -2,7 +2,7 @@
 ## Title: |cffffcc33Banana|cffffffffLootline
 ## Notes: Ingame Gear- und Lootline-Planer fuer OctoWoW (Mysteries of Azeroth)
 ## Author: BananaForge
-## Version: 0.24.7
+## Version: 0.24.8
 ## OptionalDeps: pfQuest, pfQuest-octo, pfQuest-turtle, BananaRepublik_Partnerguild, AtlasLoot
 ## SavedVariables: BananaLootlineDB, OctoLootlineDB
 ## SavedVariablesPerCharacter: BananaLootlineChar, OctoLootlineChar
