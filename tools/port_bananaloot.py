@@ -175,7 +175,16 @@ def build(a):
             shutil.copytree(p, q)
     return version, len(files), sum(len(v) for (k, f), v in PATCHES.items() if k == a["key"])
 
+def toc_version(folder, name):
+    p = os.path.join(folder, name + ".toc")
+    m = re.search(r"##\s*Version:\s*([\d.]+)", open(p, encoding="utf-8").read()) if os.path.exists(p) else None
+    return tuple(int(x) for x in m.group(1).split(".") if x) if m else ()
+
 def main():
+    # BananaLoot wird seit 3.81 direkt in diesem Repo weiterentwickelt: neuere Fassung nie mit einer aelteren ueberschreiben
+    for a in ADDONS:
+        if toc_version(os.path.join(OUT, a["name"]), a["name"]) > toc_version(a["src"], a["name"]):
+            sys.exit("Abbruch: %s im Zielordner ist neuer als die Quelle" % a["name"])
     luac = os.environ.get("LUAC50")
     bad = []
     for a in ADDONS:

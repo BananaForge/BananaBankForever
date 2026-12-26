@@ -96,7 +96,7 @@ end
 -- ============================================================
 function BananaLoot:GenerateRaidCode(key)
     BananaLoot.EnsureDB()
-    math.randomseed(time() + math.floor(GetTime() * 1000))
+    pcall(math.randomseed, time() + math.floor(GetTime() * 1000))   -- Forever: randomseed ist gesperrt und wirft einen Fehler
     local code
     for _ = 1, 50 do
         local s = ""
