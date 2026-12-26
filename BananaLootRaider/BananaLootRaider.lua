@@ -11,7 +11,7 @@
 -- Vergabe und keine Loot-Fenster-Logik.
 
 BananaLootRaider = {}
-BananaLootRaider.VERSION = "1.23"
+BananaLootRaider.VERSION = "1.24"
 
 -- Ordnername des Addons im Spiel (der Download von GitHub heisst "BananaLoot-Raider", die Anleitung "BananaLootRaider"):
 -- aus dem Dateipfad des Aufrufstapels gelesen, damit Icons/Logo in beiden Faellen gefunden werden.
@@ -579,9 +579,9 @@ local function RefreshRosterClassCache()
     local n = GetNumRaidMembers()
     if n > 0 then
         for i = 1, n do
-            local name = UnitName("raid" .. i)
+            local name = BLUnitName("raid" .. i)
             if name then
-                local _, class = UnitClass("raid" .. i)
+                local class = BLUnitClass("raid" .. i)
                 if class then BananaLootRaider.playerClasses[name] = class end
             end
         end
@@ -591,9 +591,9 @@ local function RefreshRosterClassCache()
         if myClass then BananaLootRaider.playerClasses[myName] = myClass end
         local pn = GetNumPartyMembers()
         for i = 1, pn do
-            local name = UnitName("party" .. i)
+            local name = BLUnitName("party" .. i)
             if name then
-                local _, class = UnitClass("party" .. i)
+                local class = BLUnitClass("party" .. i)
                 if class then BananaLootRaider.playerClasses[name] = class end
             end
         end
@@ -853,7 +853,7 @@ end
 -- Unit-Token fuer den Handelspartner (Blizzard-FrameXML-Konvention).
 local function SnapshotTradeItems()
     if not BananaLootRaider:GetTradeTrackingEnabled() then return end
-    local partnerName = UnitName("NPC")
+    local partnerName = BLUnitName("NPC")
     if not partnerName then return end
     local myName = UnitName("player")
 

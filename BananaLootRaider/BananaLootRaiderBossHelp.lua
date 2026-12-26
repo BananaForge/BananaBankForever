@@ -527,7 +527,7 @@ function BananaLootRaider:ShowBossHelp(raid, boss, field, force)
     if not force then
         if not self:GetBossHelpEnabled() then return end
         if DB().bossHidden[key] then return end
-        if UnitAffectingCombat and UnitAffectingCombat("player") then return end
+        if UnitAffectingCombat and BLUnitFlag("UnitAffectingCombat", "player") then return end
     end
     local same = F:IsShown() and F.key == key
     F.raidObj, F.bossObj, F.key = raid, boss, key
@@ -600,9 +600,9 @@ ev:SetScript("OnEvent", function()
         pending = nil
         if not BananaLootRaider:GetBossHelpEnabled() then return end
         if GetNumRaidMembers() == 0 and GetNumPartyMembers() == 0 then return end
-        if not UnitExists("target") or UnitIsPlayer("target") or UnitIsDead("target") then return end
-        if UnitCanAttack and not UnitCanAttack("player", "target") then return end
-        local name = UnitName("target")
+        if not BLUnitFlag("UnitExists", "target") or BLUnitFlag("UnitIsPlayer", "target") or BLUnitFlag("UnitIsDead", "target") then return end
+        if UnitCanAttack and not BLUnitFlag("UnitCanAttack", "player", "target") then return end
+        local name = BLUnitName("target")
         local raid, boss = BananaLootRaider:FindBossByUnit(name)
         if not boss then return end
         local key = raid.key .. ":" .. boss.key
@@ -615,7 +615,7 @@ ev:SetScript("OnUpdate", function()
     if not pending or GetTime() < pending.due then return end
     local p = pending
     pending = nil
-    if UnitExists("target") and UnitName("target") == p.name and not UnitIsDead("target") then
+    if BLUnitFlag("UnitExists", "target") and BLUnitName("target") == p.name and not BLUnitFlag("UnitIsDead", "target") then
         local last = BananaLootRaider.bossShown[p.key]
         if not last or (GetTime() - last) >= 1800 then
             BananaLootRaider:ShowBossHelp(p.raid, p.boss, "m1")
