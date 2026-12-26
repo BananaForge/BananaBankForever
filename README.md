@@ -115,7 +115,9 @@ Fluestern von `Name-Realm`, Roll, Vergabe, Roll-Sync zum Raider, Dialoge, LFM). 
 ## BananaGuild (Forever-Fassung)
 
 Ordner `BananaGuild/` ist die Forever-Fassung des Gildenmanagers BananaGuild (Stand 2.9.2 des 1.12er Repos
-[BananaGuild](https://github.com/BananaForge/BananaGuild)). Sie wird **nicht von Hand gepflegt**, sondern aus dem 1.12er Code erzeugt:
+[BananaGuild](https://github.com/BananaForge/BananaGuild)). **Seit 2.9.3 wird sie direkt in diesem Ordner weiterentwickelt** (das Port-Skript bricht ab, wenn der Zielordner neuer ist).
+2.9.3: Eintrittsdaten der Neulinge (auch geschaetzte "ca.") werden unter den Offizieren abgeglichen (Nachrichten `JQ`/`J`): echtes Datum vor geschaetztem,
+sonst das fruehere; so zeigt der Neuling Check ueberall dieselbe Liste. Bis 2.9.2 wurde sie aus dem 1.12er Code erzeugt:
 
     python3 tools/port_bananaguild.py <Pfad zum BananaGuild-Checkout>        # schreibt BananaGuild/ neu
     LUAC50=<Pfad zu luac 5.0.3> python3 tools/port_bananaguild.py <Pfad>     # dazu Lua-5.0-Parse-Test

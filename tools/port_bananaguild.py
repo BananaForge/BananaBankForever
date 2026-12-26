@@ -355,7 +355,15 @@ en.fe_post_missing = "Post did not reach the channel (/bgfe shows the log)."
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sync_addons import make_toc, sync
 
+def toc_version(folder):
+    p = os.path.join(folder, "BananaGuild.toc")
+    m = re.search(r"##\s*Version:\s*([\d.]+)", open(p, encoding="utf-8").read()) if os.path.exists(p) else None
+    return tuple(int(x) for x in m.group(1).split(".") if x) if m else ()
+
 def main():
+    # BananaGuild wird seit 2.9.3 direkt in diesem Repo weiterentwickelt: neuere Fassung nie mit einer aelteren ueberschreiben
+    if toc_version(OUT) > toc_version(SRC):
+        sys.exit("Abbruch: der Zielordner ist neuer als die Quelle (%s > %s)" % (toc_version(OUT), toc_version(SRC)))
     os.makedirs(OUT, exist_ok=True)
     src_files = sorted(f for f in os.listdir(SRC) if f.endswith(".lua"))
     done, problems = [], []
