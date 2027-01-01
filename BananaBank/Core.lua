@@ -159,10 +159,17 @@ function BB.ShortTex(tex)
   return short or tex
 end
 
-function BB.FullTex(short)
-  if not short or short == "" then return "Interface\\Icons\\INV_Misc_QuestionMark" end
-  if string.sub(short, 1, 1) == "#" then
+function BB.FullTex(short, id)
+  if not short or short == "" then short = nil end
+  if short and string.sub(short, 1, 1) == "#" then
     if BB_FOREVER then return tonumber(string.sub(short, 2)) or "Interface\\Icons\\INV_Misc_QuestionMark" end
+    short = nil   -- 1.12 kann keine Datei-IDs: Icon ueber die Item-ID aus dem eigenen Client holen
+  end
+  if not short then
+    if id and id ~= 0 and not BB_FOREVER then
+      local _, _, _, _, _, _, _, _, tex = GetItemInfo(id)
+      if tex then return tex end
+    end
     return "Interface\\Icons\\INV_Misc_QuestionMark"
   end
   if string.find(short, "\\") then return short end
