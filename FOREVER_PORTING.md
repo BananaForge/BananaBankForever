@@ -5,8 +5,8 @@ Referenz: Repo BananaForge/BananaBankForever, Ordner `BananaBank/`, vor allem `C
 Arbeite auf einem eigenen Branch/Repo, nie auf dem 1.12-Hauptrepo. Antworte auf Deutsch. Teste mit Stubs, schreibe aber auch Diagnosebefehle, weil das Spiel nur der Nutzer hat.
 
 ## Der Client
-- Forever = moderner Mainline-Client (Build 2026.12.19), Lua 5.1, `## Interface: 16001`, Ordner `_classic_beta_/Interface/AddOns`. Normale `.toc` mit 16001 wird geladen. 12.0-Regeln: "secret values", strenges Taint.
-- Erkennung: `C_ChatInfo ~= nil`. Im 1.12er Client ist `C_ChatInfo` nil.
+- Forever = moderner Mainline-Client (Build 2026.12.19), Lua 5.1, `## Interface: 16001`, Ordner `_classic_beta_/Interface/AddOns`. `<Addon>_Mainline.toc`/`_Camelot.toc` mit 16001, `<Addon>.toc` bleibt 11200 fuer den 1.12er Client (`tools/sync_addons.py`). 12.0-Regeln: "secret values", strenges Taint.
+- Erkennung: `C_ChatInfo ~= nil` UND 4. Rueckgabe von `GetBuildInfo()` > 12000. `C_ChatInfo` allein reicht nicht: ein 1.12er Client kann es auch mitbringen.
 
 ## Grundregeln fuer den gemeinsamen Code
 1. Jede Datei muss in Lua 5.0 UND 5.1 parsen (kein `#`, kein `...` im Ausdruck, kein `select`). Lua-5.0.3-Compiler selbst bauen (lua.org/ftp/lua-5.0.3.tar.gz) und `luac -p` ueber alle Dateien laufen lassen.
@@ -57,7 +57,7 @@ Arbeite auf einem eigenen Branch/Repo, nie auf dem 1.12-Hauptrepo. Antworte auf 
 - Einstellen: `ItemLocation:CreateFromBagAndSlot(bag, slot)`; Massenware (GetItemKeyInfo(key).isCommodity) `PostCommodity(loc, 2 (=24h), qty, unitPrice)`, sonst `PostItem(loc, 2, qty, bid, buyout)`; Pfand `CalculateCommodityDeposit(id, 2, qty)` / `CalculateItemDeposit(loc, 2, qty)`. Moegliche Hardware-Event-Pflicht: Fallback auf Klick-Modus (ADDON_ACTION_FORBIDDEN erkennen).
 
 ## Vorgehen
-1. Compat-Schicht kopieren/erweitern, `.toc` auf 16001, Dateien mit sed auf BB-Wrapper umstellen (CreateFrame -> BBCreateFrame, getglobal -> BBGetGlobal, PlaySound -> BBPlaySound, string.gfind -> BBgfind, FauxScrollFrame_OnVerticalScroll -> BBFauxScroll).
+1. Compat-Schicht kopieren/erweitern, Forever-TOCs mit `tools/sync_addons.py` erzeugen, Dateien mit sed auf BB-Wrapper umstellen (CreateFrame -> BBCreateFrame, getglobal -> BBGetGlobal, PlaySound -> BBPlaySound, string.gfind -> BBgfind, FauxScrollFrame_OnVerticalScroll -> BBFauxScroll).
 2. Lua-5.0-Parse-Test + Stub-Tests (Forever-Stub: C_ChatInfo, Handler mit self/event, kein this/arg1).
 3. Dem Nutzer Testschritte nennen, `/bbfe` auswerten, schrittweise nachziehen (Laden -> Sync -> Fenster -> Funktionen).
 4. Nie auf dem 1.12-Haupt-Repo veroeffentlichen, bevor der Nutzer es freigibt.
@@ -96,3 +96,6 @@ Arbeite auf einem eigenen Branch/Repo, nie auf dem 1.12-Hauptrepo. Antworte auf 
 - Eigene Fehler: die zuerst geladene `Compat_Forever.lua` sammelt nur Fehler mit BananaBank/BananaGuild im Text. Ein weiteres Addon haengt
   sich selbst in `seterrorhandler` ein (Kette) und legt seine Fehler zusaetzlich in `BananaForever.errors` ab.
 - Gilden-Raenge: `C_GuildInfo.Promote/Demote` aus Addon-Code (auch im Klick) -> `ADDON_ACTION_FORBIDDEN` (geschuetzt). Weg: `SecureActionButtonTemplate` mit `type=macro`, `macrotext="/gdemote Name"`; der Spieler klickt den Knopf selbst. `RegisterForClicks("LeftButtonUp","LeftButtonDown")`, Attribute nur ausserhalb des Kampfes setzen.
+- Client-Erkennung: `C_ChatInfo` allein reicht nicht (ein 1.12er Client kann es mitbringen und bekam dann die Forever-Fassung samt 125 %-Skalierung). Forever = `C_ChatInfo` UND 4. Rueckgabewert von `GetBuildInfo()` (Interface-Nummer) > 12000; der 1.12er Client liefert nur 3 Werte. In allen `Compat_Forever.lua` und `*_Forever.lua` als `isForeverClient()`; `BB.FOREVER` in BananaBank/Comm.lua folgt `BB_FOREVER`.
+- `math.randomseed` ist in Forever gesperrt und wirft einen Fehler: nur mit `pcall(math.randomseed, ...)` aufrufen.
+- `UnitName`, `UnitClass`, `UnitIsDead` usw. fremder Einheiten (Ziel, Gruppe, Namensplaketten) koennen in Forever "geheime Werte" sein. Vergleichen, Nachschlagen in Tabellen und `if` werfen dann Fehler. Loot/Raider: `BLUnitName`, `BLUnitClass`, `BLUnitFlag` benutzen; sonst vorher `issecretvalue` pruefen.

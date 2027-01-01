@@ -43,7 +43,7 @@ local function LootMasterName()
         end
     elseif partyID then
         if partyID == 0 then return UnitName("player") end
-        return UnitName("party" .. partyID)
+        return BLUnitName("party" .. partyID)
     end
     return nil
 end
@@ -53,10 +53,10 @@ local function SenderInGroup(name)
     if not name then return false end
     if name == UnitName("player") then return true end
     for i = 1, GetNumRaidMembers() do
-        if UnitName("raid" .. i) == name then return true end
+        if BLUnitName("raid" .. i) == name then return true end
     end
     for i = 1, GetNumPartyMembers() do
-        if UnitName("party" .. i) == name then return true end
+        if BLUnitName("party" .. i) == name then return true end
     end
     return false
 end

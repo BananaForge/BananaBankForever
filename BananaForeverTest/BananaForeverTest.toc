@@ -1,8 +1,8 @@
-## Interface: 16001
+## Interface: 11200
 ## Title: BananaForeverTest
 ## Notes: Diagnose- und Kommunikationstest fuer den Forever-Client (laeuft auch im 1.12er Client). Teil von BananaForge.
 ## Author: BananaForge
-## Version: 0.1.1
+## Version: 0.1.2
 ## SavedVariables: BananaForeverTestDB
 
 BananaForeverTest.lua

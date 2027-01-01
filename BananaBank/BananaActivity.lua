@@ -234,7 +234,7 @@ function A.Sample()
 	if not n or n < 1 then return end
 	local all, l60, me = 0, 0, false
 	for i = 1, n do
-		local name, _, _, lvl, _, _, _, _, online = GetGuildRosterInfo(i)
+		local name, _, _, lvl, _, _, _, _, online = BBGuildRosterInfo(i)
 		if online then
 			all = all + 1
 			if lvl and lvl >= 60 then l60 = l60 + 1 end

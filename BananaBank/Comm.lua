@@ -24,7 +24,7 @@ local helloReplyAt = 0
 local lastQPush = 0
 local versionWarned = false
 local lastHello = {}   -- Hallo je Absender, um dieselbe Nachricht (H und Transfer H) nur einmal auszuwerten
-BB.FOREVER = (C_ChatInfo ~= nil)   -- Forever-Client (moderne API); im 1.12er Client nil
+BB.FOREVER = (rawget(_G or getfenv(0), "BB_FOREVER") == true)   -- Forever-Client (moderne API); im 1.12er Client nil
 BB.MAXMSG = 255
 
 -- ------------------------------------------------------------

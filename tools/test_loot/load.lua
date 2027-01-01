@@ -3,7 +3,7 @@ dofile("stub.lua")
 local REPO = (os.getenv("BB_REPO") or "../../") .. ""
 local function toc(dir)
   local list = {}
-  for line in io.lines(REPO .. dir .. "/" .. dir .. ".toc") do
+  for line in io.lines(REPO .. dir .. "/" .. dir .. "_Mainline.toc") do
     if line ~= "" and string.sub(line, 1, 1) ~= "#" and string.find(line, "%.lua$") then list[#list + 1] = line end
   end
   return list

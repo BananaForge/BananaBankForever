@@ -96,7 +96,7 @@ end
 -- ============================================================
 function BananaLoot:GenerateRaidCode(key)
     BananaLoot.EnsureDB()
-    math.randomseed(time() + math.floor(GetTime() * 1000))
+    pcall(math.randomseed, time() + math.floor(GetTime() * 1000))   -- Forever: randomseed ist gesperrt und wirft einen Fehler
     local code
     for _ = 1, 50 do
         local s = ""
@@ -680,7 +680,7 @@ end
 -- (gruen = aktuell, orange = veraltet, grau = keine Antwort). Quelle: HA/RV-Antworten auf HQ.
 -- BananaLoot.RAIDER_LATEST = neueste bekannte Raider-Version (bei jeder Raider-Aenderung mitpflegen).
 -- ============================================================
-BananaLoot.RAIDER_LATEST = "1.22"
+BananaLoot.RAIDER_LATEST = "1.24"
 local VW = { rows = {}, offset = 0 }
 local VROWS = 14
 BananaLoot_UI.versionWin = VW
@@ -879,7 +879,7 @@ function BananaLoot:GetGroupMembers(includeSelf)
     else
         if includeSelf and me then table.insert(names, me) end
         for i = 1, GetNumPartyMembers() do
-            local name = UnitName("party" .. i)
+            local name = BLUnitName("party" .. i)
             if name then table.insert(names, name) end
         end
     end
@@ -909,7 +909,7 @@ function BananaLoot:HandOverRaidLead(name)
     local okm, method, mlParty, mlRaid = pcall(BLGetLootMethod)
     if okm and method == "master" then
         local mlName
-        if mlRaid then mlName = UnitName("raid" .. mlRaid) elseif mlParty == 0 then mlName = UnitName("player") end
+        if mlRaid then mlName = BLUnitName("raid" .. mlRaid) elseif mlParty == 0 then mlName = UnitName("player") end
         if mlName == UnitName("player") then
             movedML = pcall(function() BLSetLootMethod("master", name) end)
         end

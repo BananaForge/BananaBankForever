@@ -219,7 +219,7 @@ GetInventoryItemTexture = function() return nil end
 tipLines = { "Dreamweave Gloves", "Binds when equipped", "Hands", "Cloth", "45 Armor", "+5 Agility", "+8 Stamina", "Requires Level 35" }
 
 -- ---------------------------------------------------------------- Laden in .toc-Reihenfolge
-local toc = io.open("BananaLootline.toc"):read("*a")
+local toc = io.open("BananaLootline_Mainline.toc"):read("*a")
 check(string.find(toc, "## Interface: 16001", 1, true) ~= nil, "Interface 16001")
 local files = {}
 for line in string.gmatch(toc, "[^\r\n]+") do

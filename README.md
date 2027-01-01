@@ -3,12 +3,23 @@
 Tests und Portierung der Banana-Addons (BananaBank u. a.) fuer den **OctoWoW-Forever-Client**.
 Getrennt vom Haupt-Repo [BananaBank](https://github.com/BananaForge/BananaBank), das den 1.12er Client bedient.
 
+## Stand: ein Ordner je Addon fuer beide Clients
+
+Die sechs Ordner `BananaBank`, `BananaCraft`, `BananaGuild`, `BananaLoot`, `BananaLootRaider`, `BananaLootline` laufen **unveraendert** im 1.12er
+und im Forever-Client. Spaeter (erst nach Test in beiden Clients und Freigabe) kommen sie in ihre Original-Repos.
+
+* **Erkennung (ueberall gleich):** Forever = `C_ChatInfo` vorhanden UND Interface-Nummer (4. Rueckgabe von `GetBuildInfo()`) > 12000. Sonst 1.12: nur Durchreicher, keine Skalierung.
+* **TOC:** `<Addon>.toc` hat Interface 11200 (1.12er Client), `<Addon>_Mainline.toc` und `<Addon>_Camelot.toc` haben 16001 (Forever). Von Hand wird nur `<Addon>.toc` geaendert.
+* **Gemeinsame Datei:** `BananaBank/Compat_Forever.lua` ist die Vorlage, alle anderen Ordner enthalten dieselbe Kopie.
+* **Nach jeder Aenderung:** `python3 tools/sync_addons.py` (kopiert Compat, erzeugt die Forever-TOCs, prueft die Dateilisten; `--check` prueft nur, `LUAC50=...` mit Lua-5.0-Parse-Test). Die `port_*.py` rufen es selbst auf.
+* **1.12-Test:** `tools/test_112/` laedt die Addons in echtem Lua 5.0 und protokolliert jeden Aufruf zum Vergleich mit dem Original-Repo.
+
 ## BananaForeverTest (Schritt 1: Diagnose und Gilden-Kommunikation)
 
 Kleines Test-Addon, das in beiden Clients laeuft (gleiche Datei, erkennt den Client selbst).
 
 Installation: Ordner `BananaForeverTest` nach `Interface/AddOns/` des jeweiligen Clients kopieren
-(Forever: `_classic_beta_/Interface/AddOns/`). Fuer den 1.12er Client in der `.toc` `## Interface: 11200` setzen.
+(Forever: `_classic_beta_/Interface/AddOns/`).
 
 | Befehl | Zweck |
 |---|---|
@@ -35,7 +46,7 @@ Spaetere Aenderungen fuer Forever (Kompatibilitaetsschicht, `BackdropTemplate`, 
 
 ## Forever-Stufe 1: BananaBank laedt und empfaengt (Kompatibilitaetsschicht)
 
-`BananaBank/Compat_Forever.lua` (erste Datei in der `.toc`, `## Interface: 16001`) bildet die 1.12-Schnittstellen nach:
+`BananaBank/Compat_Forever.lua` (erste Datei in der `.toc`) bildet die 1.12-Schnittstellen nach:
 `this/event/arg1..9` in Handlern, `table.getn`/`string.gfind`/`mod`, `SendAddonMessage` und Prefix-Registrierung (BBNK, BGLD),
 `GuildRoster`, Taschen-/Item-Funktionen ueber `C_Container`/`C_Item`, `BackdropTemplate` fuer alle Fenster,
 Zeichenschichten, unbekannte Ereignisse (werden uebersprungen statt Fehler zu werfen).
@@ -58,7 +69,7 @@ Diese Funktionen sind im Forever-Client vorerst ohne Wirkung oder liefern leere 
 Alle Dateien laufen in Lua 5.0 und 5.1 (geprueft mit dem Lua-5.0.3-Compiler). Im 1.12er Client schaltet sich `Compat_Forever.lua` selbst ab.
 Die Interface-Nummer waehlt der Client ueber die Dateinamen: der 1.12er Client liest nur `BananaBank.toc` (`## Interface: 11200`),
 der Forever-Client bevorzugt `BananaBank_Mainline.toc` / `BananaBank_Camelot.toc` (`## Interface: 16001`). Der Ordner kann also
-unveraendert in beide Clients kopiert werden. Nach Aenderungen an der Dateiliste `tools/sync_toc.sh` ausfuehren.
+unveraendert in beide Clients kopiert werden. Nach Aenderungen an der Dateiliste `python3 tools/sync_addons.py` ausfuehren.
 
 ## BananaLoot und BananaLoot Raider (Forever-Fassung)
 
@@ -70,10 +81,10 @@ Beide werden wie BananaGuild **nicht von Hand gepflegt**, sondern aus dem 1.12er
     LUAC50=<Lua-5.0-Pruefer> python3 tools/port_bananaloot.py <Pfad BananaLoot> <Pfad BananaLoot-Raider>   # dazu Lua-5.0-Parse-Test
 
 Das Skript stellt den Code auf die `BB`-/`BL`-Wrapper um (jede gezielte Aenderung muss genau einmal passen, sonst bricht es ab). Von Hand gepflegt:
-`tools/Loot_Forever.lua` (wird in beide Ordner kopiert) und `BananaGuild/Compat_Forever.lua` (Compat-Schicht, ebenfalls in beide kopiert, jetzt 0.8.0).
+`tools/Loot_Forever.lua` (wird in beide Ordner kopiert) und `BananaBank/Compat_Forever.lua` (Compat-Schicht, ebenfalls in beide kopiert).
 
 Was angepasst ist:
-* `.toc` mit `## Interface: 16001`, `Compat_Forever.lua` und `Loot_Forever.lua` zuerst; Daten bleiben in `BananaLoot_DB` / `BananaLootRaider_DB`.
+* `.toc`: `Compat_Forever.lua` und `Loot_Forever.lua` zuerst; Daten bleiben in `BananaLoot_DB` / `BananaLootRaider_DB`.
 * Gruppe: `GetNumRaidMembers`/`GetNumPartyMembers`/`IsRaidLeader`/`IsPartyLeader` als Shims; `GetRaidRosterInfo` -> `BLRaidRoster` (Realm abgeschnitten).
   Die alten Ereignisse `RAID_ROSTER_UPDATE`/`PARTY_MEMBERS_CHANGED` werden (Compat 0.8.0) auf `GROUP_ROSTER_UPDATE` umgeleitet, der Handler sieht weiter den alten Namen.
 * Beute: `GetLootMethod`/`SetLootMethod` -> `BLGetLootMethod`/`BLSetLootMethod` (Zahl-Methode und `C_PartyInfo` werden auf die 1.12-Werte abgebildet),
@@ -104,17 +115,19 @@ Fluestern von `Name-Realm`, Roll, Vergabe, Roll-Sync zum Raider, Dialoge, LFM). 
 ## BananaGuild (Forever-Fassung)
 
 Ordner `BananaGuild/` ist die Forever-Fassung des Gildenmanagers BananaGuild (Stand 2.9.2 des 1.12er Repos
-[BananaGuild](https://github.com/BananaForge/BananaGuild)). Sie wird **nicht von Hand gepflegt**, sondern aus dem 1.12er Code erzeugt:
+[BananaGuild](https://github.com/BananaForge/BananaGuild)). **Seit 2.9.3 wird sie direkt in diesem Ordner weiterentwickelt** (das Port-Skript bricht ab, wenn der Zielordner neuer ist).
+2.9.3: Eintrittsdaten der Neulinge (auch geschaetzte "ca.") werden unter den Offizieren abgeglichen (Nachrichten `JQ`/`J`): echtes Datum vor geschaetztem,
+sonst das fruehere; so zeigt der Neuling Check ueberall dieselbe Liste. Bis 2.9.2 wurde sie aus dem 1.12er Code erzeugt:
 
     python3 tools/port_bananaguild.py <Pfad zum BananaGuild-Checkout>        # schreibt BananaGuild/ neu
     LUAC50=<Pfad zu luac 5.0.3> python3 tools/port_bananaguild.py <Pfad>     # dazu Lua-5.0-Parse-Test
 
 Das Skript ersetzt `CreateFrame/getglobal/string.gfind/GetGuildRosterInfo` durch die `BB`-Wrapper und wendet ein paar gezielte Patches an
-(jeder muss genau einmal passen, sonst bricht es ab). Von Hand gepflegt bleiben nur `BananaGuild/Compat_Forever.lua`
-(dieselbe Datei wie bei BananaBank, die zuerst geladene Kopie gilt) und `BananaGuild/Guild_Forever.lua`.
+(jeder muss genau einmal passen, sonst bricht es ab). Von Hand gepflegt bleibt nur `BananaGuild/Guild_Forever.lua`
+(`Compat_Forever.lua` ist die Kopie aus `BananaBank/`).
 
 Was angepasst ist:
-* `.toc` mit `## Interface: 16001`, `Compat_Forever.lua` und `Guild_Forever.lua` zuerst.
+* `.toc`: `Compat_Forever.lua` und `Guild_Forever.lua` zuerst.
 * Gildenliste ueber `BBGuildRosterInfo` (Realm-Zusatz `-Realm` wird abgeschnitten), Absender von Addon-Nachrichten, Fluestern und Kanalnachrichten ebenso.
 * Fehlende Funktionen als Shims, nur wenn sie fehlen: `GuildRoster`, `SendAddonMessage` (Prefix `BGLD`), `GuildInviteByName`/`GuildUninviteByName`,
   `SendWho`/`GetWhoInfo` (aus `C_FriendList`), `GetNumRaidMembers`, `GetNumAddOns`/`GetAddOnInfo`, Notiz setzen ueber `C_GuildInfo.SetNote`.
@@ -123,6 +136,7 @@ Was angepasst ist:
 * Minimap-Knopf mit den Massen des Forever-Clients.
 * **Fenster-Skalierung (nur Forever):** Die Top-Level-Dialoge von BananaGuild (Hauptfenster, Stand, Raid nachtragen, Raider, Statistik, Inaktive, Notiz, Befoerdern/Aendern, Support) laufen wie bei BananaBank mit 125 %. `/bgd scale 1.4` (0.8-1.6) bzw. `/bgd scale reset`; Wert in `BananaGuildDB.uiScale`. Die Tabelle `SCALED` in `Compat_Forever.lua` ordnet jedem Fenster seine gespeicherte Variable zu; Toasts, Menues und Tracker bleiben unskaliert, skalierte Fenster sind an den Bildschirm geklemmt.
 * **Rang aendern (Befoerdern/Degradieren):** Bestaetigt im echten Client: `C_GuildInfo.Promote/Demote` sind fuer Addons gesperrt (`ADDON_ACTION_FORBIDDEN`, auch bei echtem Klick). Darum erscheint pro Rangaenderung EIN Fenster mit je einem **sicheren Knopf pro Rangschritt** (Schritt 1 von n ...; nur der naechste ist klickbar, geklickte werden grau, am Ende schliesst das Fenster) (`SecureActionButtonTemplate`, Makrotext `/gpromote Name` bzw. `/gdemote Name`, eine Zeile je Knopf; mehrere Zeilen in einem Makro fuehrt der Client nicht aus): der Klick fuehrt den Gildenbefehl ueber Blizzards sicheren Weg aus (`BBRankMacro` in `Guild_Forever.lua`). Danach prueft BananaGuild per Gildenliste, ob der Zielrang erreicht ist. Ungetestet im echten Client; Entfernen (`C_GuildInfo.Uninvite`) und Notizen sind vermutlich genauso gesperrt.
+* **Gildensuche, Standard-Modus:** Fenster zum Anklicken (`popup`): zu jedem faelligen Beitrag oeffnet sich ein Fenster, ein Klick auf "Jetzt posten" sendet ihn. Umschalten mit `/bgfe mode popup|hook|auto` (hook = beim naechsten Klick/Taste, auto = automatisch senden und pruefen).
 * **Gildensuche (Beitraege in /4, /5 ...):** Bestaetigt im echten Client: ein Beitrag, den der Zeitgeber sendet, wird blockiert
   (`ADDON_ACTION_BLOCKED: BananaGuild`), ein Klick darf senden. `Guild_Forever.lua` prueft nach jedem Beitrag, ob er im Kanal erscheint (Echo als `CHAT_MSG_CHANNEL`)
   und arbeitet in drei Stufen (`db.foreverClickPost`):
@@ -171,7 +185,7 @@ Test im Forever-Client: Ordner `BananaCraft/` nach `_classic_beta_/Interface/Add
 
 ## BananaLootline (Forever-Fassung)
 
-Ordner `BananaLootline/` ist die Forever-Fassung des Gear- und Lootline-Planers BananaLootline (Stand 0.24.7 des 1.12er Repos
+Ordner `BananaLootline/` ist die Forever-Fassung des Gear- und Lootline-Planers BananaLootline (Stand 0.24.8 des 1.12er Repos
 [BananaLootline](https://github.com/BananaForge/BananaLootline)). Wie BananaGuild wird sie **nicht von Hand gepflegt**, sondern erzeugt:
 
     python3 tools/port_bananalootline.py <Pfad zum BananaLootline-Checkout>        # schreibt BananaLootline/ neu
@@ -181,7 +195,7 @@ Ordner `BananaLootline/` ist die Forever-Fassung des Gear- und Lootline-Planers 
 Von Hand gepflegt: `BananaLootline/Lootline_Forever.lua`. `Compat_Forever.lua` und `BananaPresence.lua` kopiert das Skript aus `BananaBank/`.
 
 Was angepasst ist:
-* `.toc` mit `## Interface: 16001`, `Compat_Forever.lua` und `Lootline_Forever.lua` zuerst.
+* `.toc`: `Compat_Forever.lua` und `Lootline_Forever.lua` zuerst.
 * `CreateFrame/getglobal/string.gfind` -> `BBCreateFrame/BBGetGlobal/BBgfind` (Handler mit `this`/`arg1`, `BackdropTemplate`).
 * Item-Tooltip: 1.12 ersetzt `GameTooltip.SetHyperlink/SetBagItem/SetInventoryItem/SetLootItem/Hide`. In Forever nur `hooksecurefunc` und
   `HookScript("OnHide")`, der Link kommt aus `GameTooltip:GetItem()` (kein Taint).

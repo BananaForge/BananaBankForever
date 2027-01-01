@@ -351,19 +351,19 @@ en.fe_post_missing = "Post did not reach the channel (/bgfe shows the log)."
 """,
 }
 
-# ---------------------------------------------------------------- Zieldatei der .toc
-TOC_HEAD = """## Interface: 16001
-## Title: |cffffd100BananaGuild|r |cff9999ff- Gildenmanager|r |cff66ccff(Forever)|r
-## Title-deDE: |cffffd100BananaGuild|r |cff9999ff- Gildenmanager|r |cff66ccff(Forever)|r
-## Notes: Dashboard for guild leaders & recruiting - version for the OctoWoW Forever client. Needs the 1.12 files of the same folder only in the 1.12 client (set Interface: 11200 there).
-## Notes-deDE: Dashboard fuer Gildenleitung & Recruiting - Fassung fuer den OctoWoW-Forever-Client. Im 1.12er Client dieselbe Ordner-Kopie mit Interface 11200 nutzbar.
-## Author: BananaForge
-## Version: {version}
-## SavedVariables: BananaGuildDB
-## X-Website: https://github.com/bananaforge/bananabankforever
-"""
+# ---------------------------------------------------------------- .toc: Kopf wie im Original, dazu die Forever-Dateien
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sync_addons import make_toc, sync
+
+def toc_version(folder):
+    p = os.path.join(folder, "BananaGuild.toc")
+    m = re.search(r"##\s*Version:\s*([\d.]+)", open(p, encoding="utf-8").read()) if os.path.exists(p) else None
+    return tuple(int(x) for x in m.group(1).split(".") if x) if m else ()
 
 def main():
+    # BananaGuild wird seit 2.9.3 direkt in diesem Repo weiterentwickelt: neuere Fassung nie mit einer aelteren ueberschreiben
+    if toc_version(OUT) > toc_version(SRC):
+        sys.exit("Abbruch: der Zielordner ist neuer als die Quelle (%s > %s)" % (toc_version(OUT), toc_version(SRC)))
     os.makedirs(OUT, exist_ok=True)
     src_files = sorted(f for f in os.listdir(SRC) if f.endswith(".lua"))
     done, problems = [], []
@@ -412,8 +412,9 @@ def main():
     for need in AUTHORED:
         if not os.path.exists(os.path.join(OUT, need)):
             print("WARNUNG: %s fehlt im Zielordner" % need)
-    open(os.path.join(OUT, "BananaGuild.toc"), "w", encoding="utf-8", newline="\n").write(
-        TOC_HEAD.format(version=version) + "\n" + "\n".join(order) + "\n")
+    open(os.path.join(OUT, "BananaGuild.toc"), "wb").write(
+        make_toc(open(os.path.join(SRC, "BananaGuild.toc"), "rb").read(), order[:2]))
+    sync(os.path.dirname(os.path.abspath(OUT)), addons=["BananaGuild"])
 
     # Pruefung mit dem Lua-5.0-Compiler
     luac = os.environ.get("LUAC50")

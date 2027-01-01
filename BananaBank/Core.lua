@@ -12,7 +12,7 @@ local BB = BananaBank
 
 -- Anfrage-Code (Discord-Code erzeugen/einloesen): aus, Anfragen laufen ueber den Gildenabgleich
 BB.USE_CODE = false
-BB.VERSION = "3.31.0"
+BB.VERSION = "3.31.1"
 BB.PREFIX = "BBNK"
 BB.DONATE_NAME = "Lumihunt"
 -- Einziger erlaubter Bank-Rang, deutsch und englisch. Fest eingebaut, es gibt
@@ -270,7 +270,7 @@ function BB:ReadRoster()
   local canNotes = CanViewOfficerNote and CanViewOfficerNote() and true or false
   self.canSeeNotes = canNotes
   for i = 1, n do
-    local name, rank, rankIndex, _, cls, _, _, onote, online = GetGuildRosterInfo(i)
+    local name, rank, rankIndex, _, cls, _, _, onote, online = BBGuildRosterInfo(i)
     if name and rank then
       local kw
       if canNotes and self.ParseNoteKeywords then
@@ -280,6 +280,12 @@ function BB:ReadRoster()
       db.ranks[name] = { r = rank, i = rankIndex or 99, online = online and true or false, kw = kw,
         cls = BB.ClassToken and BB.ClassToken(cls) or nil }
       if isBankRank(rank) then exists = true end
+    end
+  end
+  if BB_FOREVER then
+    -- Eintraege frueherer Fassungen mit "Name-Realm" entfernen
+    for k in pairs(db.ranks) do
+      if string.find(k, "-", 1, true) then db.ranks[k] = nil end
     end
   end
   if canNotes and self.RightsRefresh then self:RightsRefresh() end

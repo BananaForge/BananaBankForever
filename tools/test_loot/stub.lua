@@ -116,7 +116,7 @@ function G.GetItemIcon() return "Interface\\Icons\\X" end
 function G.strsplit(d, s) local r = {} for p in string.gmatch(s .. d, "(.-)" .. d) do r[#r + 1] = p end return unpack(r) end
 G.RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1 } end })
 G.ITEM_QUALITY_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1, hex = "|cffffffff" } end })
-G.CHAT_FRAMES = {}
+G.CHAT_FRAMES = {} TICKF = {}
 G.UISpecialFrames = {}
 G.UIDROPDOWNMENU_MENU_LEVEL = 1
 G.TIME = 1800000000
@@ -176,6 +176,7 @@ GameTooltip = newObj("GameTooltip", "GameTooltip")
 WorldFrame = newObj("Frame", "WorldFrame")
 function G.CreateFrame(ftype, name, parent, tpl)
   local o = newObj(ftype, name, parent, tpl)
+  TICKF[#TICKF+1]=o
   if name then
     _G[name] = o FRAMES[name] = o
     if tpl and (string.find(tpl, "CheckButton") or string.find(tpl, "UIPanelButton")) then _G[name .. "Text"] = newObj("FontString", name .. "Text", o) end

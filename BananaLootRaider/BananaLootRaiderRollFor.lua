@@ -176,8 +176,8 @@ local function SameGroupSender(sender)
     if not sender then return false end
     if sender == UnitName("player") then return true end
     if BananaLoot and BananaLoot.testMode then return true end
-    for i = 1, GetNumRaidMembers() do if UnitName("raid" .. i) == sender then return true end end
-    for i = 1, GetNumPartyMembers() do if UnitName("party" .. i) == sender then return true end end
+    for i = 1, GetNumRaidMembers() do if BLUnitName("raid" .. i) == sender then return true end end
+    for i = 1, GetNumPartyMembers() do if BLUnitName("party" .. i) == sender then return true end end
     return false
 end
 
