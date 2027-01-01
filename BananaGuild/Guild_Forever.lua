@@ -281,6 +281,37 @@ end
 -- Ein SecureActionButton mit Makrotext "/gpromote Name" (je Schritt eine Zeile) fuehrt den Gildenbefehl ueber Blizzards sicheren Weg aus.
 -- Der Spieler klickt den Knopf selbst. Rueckmeldung: onClick (nach dem Klick) / onCancel.
 local rw
+-- Der Client fuehrt sichere Knoepfe je nach Einstellung beim Druecken ODER beim Loslassen der Maustaste aus (ActionButtonUseKeyDown).
+-- Der Knopf darf nur auf die passende Haelfte des Klicks hoeren: sonst sperrt er sich beim Druecken selbst und der Befehl laeuft nie.
+local function useKeyDown()
+  local f = viaC("C_CVar", "GetCVarBool") or G.GetCVarBool
+  if not f then return false end
+  local ok, v = pcall(f, "ActionButtonUseKeyDown")
+  return ok and v and v ~= 0 and true or false
+end
+
+-- Antwort des Spiels auf den Rang-Befehl mitlesen (z.B. fehlendes Recht), damit das Addon den echten Grund nennen kann
+local answer = { text = nil, until_ = 0 }
+G.BBRankAnswer = function() return answer.text end
+do
+  local af = G.BBCreateFrame("Frame", "BananaGuildRankAnswer")
+  pcall(af.RegisterEvent, af, "UI_ERROR_MESSAGE")
+  pcall(af.RegisterEvent, af, "CHAT_MSG_SYSTEM")
+  local words = { "gilde", "guild", "rang", "rank", "recht", "permission", "berechtig" }
+  af:SetScript("OnEvent", function(self, ev, a1, a2)
+    if GetTime() > answer.until_ then return end
+    local m = a1
+    if ev == "UI_ERROR_MESSAGE" and type(a2) == "string" then m = a2 end
+    if type(m) ~= "string" then return end
+    flog("Antwort auf Rang-Befehl (" .. ev .. "): " .. m)
+    if ev == "UI_ERROR_MESSAGE" then answer.text = m return end
+    local l = string.lower(m)
+    for i = 1, table.getn(words) do
+      if string.find(l, words[i], 1, true) then answer.text = m return end
+    end
+  end)
+end
+
 local function rwBuild()
   rw = G.BBCreateFrame("Frame", "BananaGuildRankWin", G.UIParent)
   rw:SetWidth(380)
@@ -301,7 +332,7 @@ local function rwBuild()
     local cb = rw.onCancel
     rw.onClick = nil rw.onCancel = nil
     rw:Hide()
-    if cb then pcall(cb) end
+    if cb then pcall(cb, "promo_cancelled") end
   end)
 end
 local function rwBtn(k)
@@ -309,9 +340,12 @@ local function rwBtn(k)
   if b then return b end
   b = G.BBCreateFrame("Button", "BananaGuildRankBtn" .. k, rw, "SecureActionButtonTemplate,UIPanelButtonTemplate")
   b:SetWidth(300) b:SetHeight(24)
-  pcall(b.RegisterForClicks, b, "LeftButtonUp", "LeftButtonDown")
   b:SetAttribute("type", "macro")
   local kk = k
+  b:SetScript("PreClick", function()
+    answer.text = nil
+    answer.until_ = GetTime() + 12
+  end)
   b:SetScript("PostClick", function(self)
     self:Disable()
     flog("Rang-Makro Schritt " .. kk .. " geklickt: " .. tostring(rw.macro))
@@ -325,7 +359,7 @@ end
 -- steps = Zahl der Raenge; ein Knopf je Schritt (nur der naechste ist anklickbar), das Fenster bleibt bis zum Ende offen
 function G.BBRankMacro(name, up, steps, toName, onClick, onCancel)
   if G.InCombatLockdown and G.InCombatLockdown() then
-    if onCancel then onCancel() end
+    if onCancel then onCancel("promo_combat") end
     return false
   end
   if not rw then rwBuild() end
@@ -334,8 +368,11 @@ function G.BBRankMacro(name, up, steps, toName, onClick, onCancel)
   local cmd = up and "/gpromote " or "/gdemote "
   rw.macro = cmd .. name
   for k = 1, table.getn(rw.btns) do rw.btns[k]:Hide() end
+  local down = useKeyDown()
   for k = 1, steps do
     local b = rwBtn(k)
+    pcall(b.RegisterForClicks, b, down and "LeftButtonDown" or "LeftButtonUp")
+    b:SetAttribute("useOnKeyDown", down)
     b:SetAttribute("macrotext", cmd .. name)
     b:SetText((up and "Schritt " or "Schritt ") .. k .. " von " .. steps .. ": " .. (up and "bef\195\182rdern" or "degradieren"))
     b:ClearAllPoints()
@@ -351,7 +388,8 @@ function G.BBRankMacro(name, up, steps, toName, onClick, onCancel)
   rw.text:SetText((up and "Bef\195\182rdern: " or "Degradieren: ") .. name .. " > " .. tostring(toName))
   rw.onClick = onClick rw.onCancel = onCancel
   rw:Show()
-  flog("Rang-Fenster: " .. rw.macro .. " x" .. steps)
+  answer.text = nil
+  flog("Rang-Fenster: " .. rw.macro .. " x" .. steps .. " (Ausfuehrung beim " .. (down and "Druecken" or "Loslassen") .. ")")
   return true
 end
 
@@ -445,6 +483,15 @@ local function report()
   for i = 1, table.getn(rights) do
     local f = G[rights[i]]
     add(rights[i] .. ": " .. (f and packed({ pcall(f) }) or "FEHLT"))
+  end
+  add("")
+  add("-- Rang aendern --")
+  do
+    local BG = G.BananaGuild
+    local me = BG and BG.roster and BG.roster[BG.me]
+    add("Ich: " .. tostring(BG and BG.me) .. "  Rang: " .. tostring(me and me.rank) .. " (" .. tostring(me and me.rankIndex) .. ")  Offizier: "
+      .. tostring(BG and BG.Recruit and BG.Recruit.OfficerRank and BG.Recruit.OfficerRank(BG.me)))
+    add("Knopf reagiert beim: " .. (useKeyDown() and "Druecken" or "Loslassen") .. "  letzte Antwort des Spiels: " .. tostring(answer.text))
   end
   add("")
   add("-- Funktionen, die BananaGuild braucht --")

@@ -63,8 +63,14 @@ function Promo.Path()
 	return table.concat(t, " > ")
 end
 
+-- Forever client: officers may always try. Its own answer (CanGuildPromote / CanGuildDemote) must not lock the buttons;
+-- the server has the last word and its answer is shown when a change is refused.
+local function OfficerMayTry()
+	return BB_FOREVER and BG.Recruit and BG.Recruit.OfficerRank and BG.Recruit.OfficerRank(BG.me) and true or false
+end
+
 function Promo.CanPromote()
-	return CanGuildPromote and CanGuildPromote() and true or false
+	return (CanGuildPromote and CanGuildPromote() or OfficerMayTry()) and true or false
 end
 
 --------------------------------------------------------------------- who is due
@@ -195,7 +201,7 @@ function Promo.PromoteFn() return FindFn("GuildPromoteByName", "GuildPromote", "
 function Promo.DemoteFn() return FindFn("GuildDemoteByName", "GuildDemote", "GUILD_DEMOTE") end
 
 function Promo.CanDemote()
-	return CanGuildDemote and CanGuildDemote() and true or false
+	return (CanGuildDemote and CanGuildDemote() or OfficerMayTry()) and true or false
 end
 
 -- counts a batch of changes so that a summary can be shown at the end
@@ -306,7 +312,22 @@ function Promo.BankWhisper(name)
 	BG.Print(BG.T("promo_bank_sent", name))
 end
 
-local function Done(cur, ok, rankNow)
+-- why a change failed (Forever): the answer of the game, else the missing right of the own rank
+local function FailReason(up)
+	if not BB_FOREVER then return nil end
+	local a = BBRankAnswer and BBRankAnswer()
+	if a then return BG.T("promo_answer", a) end
+	local f = CanGuildDemote
+	if up then f = CanGuildPromote end
+	if f and not f() then
+		local me = BG.roster[BG.me]
+		return BG.T(up and "promo_right_off" or "demote_right_off", me and me.rank or "?")
+	end
+	return nil
+end
+
+-- reason: text key when the player cancelled or the change could not even start
+local function Done(cur, ok, rankNow, reason)
 	if BBRankClose then BBRankClose() end
 	Promo.busy[cur.name] = nil
 	Promo.cur = nil
@@ -317,7 +338,13 @@ local function Done(cur, ok, rankNow)
 		Note(BG.T(up and "promo_done" or "promo_done_demote", cur.name, cur.to))
 		if up and cur.auto then Promo.BankWhisper(cur.name) end
 	else
-		Note(BG.T(up and "promo_fail" or "promo_fail_demote", cur.name, rankNow or "?"))
+		if reason then
+			Note(BG.T(reason, cur.name))
+		else
+			local why = FailReason(up)
+			if why then Note(BG.T(up and "promo_fail_short" or "promo_fail_demote_short", cur.name, rankNow or "?") .. " " .. why)
+			else Note(BG.T(up and "promo_fail" or "promo_fail_demote", cur.name, rankNow or "?")) end
+		end
 	end
 	local b = Promo.batch
 	if b then
@@ -368,7 +395,7 @@ local function Tick(input)
 				-- ein Fenster fuer alle Schritte; je Rang ein Knopf, ein Klick = ein Rang (mehrere Zeilen in einem Makro fuehrt der Client nicht aus)
 				BBRankMacro(cur.name, up, math.abs(cur.toIdx - idx), cur.to,
 					function() cur.wait = true cur.macro = true cur.lastIdx = (BG.roster[cur.name] and BG.roster[cur.name].rankIndex or idx) cur.t0 = GetTime() cur.poll = GetTime() if GuildRoster then GuildRoster() end end,
-					function() Done(cur, false, info.rank) end)
+					function(reason) Done(cur, false, info.rank, reason) end)
 			end
 			return
 		end
